@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>sinlash · admin</title>
+  <link rel="icon" type="image/png" href="/img/sa-favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .app { width: min(100%, 860px); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 3; }
+    .tabs button[aria-selected="true"] { background: var(--pink-soft); border-color: var(--pink); }
+    .item { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px; border-radius: 10px; background: var(--card-2); }
+    .item.off { opacity: 0.45; }
+    .item input[type=text] { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px; width: 100%; font-size: 15px; }
+    .item input[type=text]:focus { border-color: var(--pink); outline: none; background: #0d0d0d; }
+    .item .acts { display: flex; gap: 6px; align-items: center; }
+    .list { display: grid; gap: 6px; }
+    select.input { font-size: 15px; padding: 10px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .grid2 label { display: grid; gap: 6px; }
+    .grid2 .input { font-size: 16px; padding: 10px; }
+    .toggle { width: 42px; height: 24px; border-radius: 12px; border: 0; background: #444; position: relative; cursor: pointer; }
+    .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .toggle[aria-checked="true"] { background: var(--pink); }
+    .toggle[aria-checked="true"]::after { left: 21px; }
+    .del { background: none; border: 0; color: var(--subtle); font-size: 18px; cursor: pointer; padding: 4px 6px; }
+    .del:hover { color: var(--pink); }
+  </style>
+</head>
+<body>
+  <main id="app" class="app"></main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module">
+    const $app = document.getElementById("app");
+    const $toast = document.getElementById("toast");
+    let token = sessionStorage.getItem("sinlash:admin") || "";
+    let data = null;
+    let tab = "prompts";
+    let filterCat = "all";
+
+    function h(tag, attrs = {}, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs || {})) {
+        if (v == null || v === false) continue;
+        if (k === "class") el.className = v;
+        else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+        else if (k === "value") el.value = v;
+        else el.setAttribute(k, v === true ? "" : v);
+      }
+      for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+      return el;
+    }
+    function toast(m) { $toast.textContent = m; $toast.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $toast.hidden = true, 2500); }
+
+    async function api(method, path, body) {
+      const res = await fetch("/api/admin/" + path, { method, headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const out = await res.json().catch(() => ({}));
+      if (res.status === 401) { token = ""; sessionStorage.removeItem("sinlash:admin"); renderLogin("Wrong password."); throw new Error("auth"); }
+      if (!res.ok) { toast(out.error || "Something went wrong"); throw new Error(out.error); }
+      return out;
+    }
+    async function reload() { data = await api("GET", "content"); render(); }
+
+    function renderLogin(err) {
+      const pw = h("input", { class: "input", type: "password", placeholder: "Admin password", autocomplete: "current-password" });
+      const go = async () => { token = pw.value.trim(); sessionStorage.setItem("sinlash:admin", token); try { await reload(); } catch {} };
+      pw.addEventListener("keydown", (e) => e.key === "Enter" && go());
+      $app.replaceChildren(h("section", { class: "screen" },
+        h("div", { class: "logo" }, h("h1", { class: "logo__word", style: "font-size:56px" }, "sinlash"), h("p", { class: "logo__tag" }, "admin")),
+        h("div", { class: "card" }, h("span", { class: "label" }, "Password"), pw, err ? h("p", { style: "color:var(--pink)" }, err) : null, h("button", { class: "btn", onclick: go }, "Enter"))));
+      pw.focus();
+    }
+
+    const toggle = (on, fn) => h("button", { class: "toggle", role: "switch", "aria-checked": String(!!on), title: on ? "Active" : "Inactive", onclick: fn });
+    const editable = (value, save) => {
+      const inp = h("input", { type: "text", value });
+      inp.addEventListener("change", () => save(inp.value));
+      inp.addEventListener("keydown", (e) => e.key === "Enter" && inp.blur());
+      return inp;
+    };
+    const catName = (id) => data.categories.find((c) => c.id === id)?.name ?? "?";
+
+    function promptsTab() {
+      const kindSel = h("select", { class: "input" }, h("option", { value: "classic" }, "Classic / Wildcard prompt"), h("option", { value: "roast" }, "Roast prompt (use {target})"));
+      const catSel = h("select", { class: "input" }, data.categories.map((c) => h("option", { value: c.id }, c.name)));
+      if (filterCat !== "all" && filterCat !== "roast") catSel.value = filterCat;
+      const text = h("input", { class: "input", placeholder: "New prompt…", maxlength: 200 });
+      kindSel.addEventListener("change", () => { catSel.style.display = kindSel.value === "roast" ? "none" : ""; text.placeholder = kindSel.value === "roast" ? "e.g. The warning label {target} should come with" : "New prompt…"; });
+      const add = async () => { await api("POST", "prompts", { kind: kindSel.value, category_id: Number(catSel.value), text: text.value }); toast("Prompt added"); await reload(); };
+      text.addEventListener("keydown", (e) => e.key === "Enter" && add());
+
+      const filter = h("select", { class: "input", onchange: (e) => { filterCat = e.target.value; render(); } },
+        h("option", { value: "all" }, "All prompts"), data.categories.map((c) => h("option", { value: c.id }, c.name)), h("option", { value: "roast" }, "Roast prompts"));
+      filter.value = String(filterCat);
+      const rows = data.prompts.filter((p) => filterCat === "all" || (filterCat === "roast" ? p.kind === "roast" : p.category_id === Number(filterCat)));
+      return [
+        h("div", { class: "card" }, h("span", { class: "label" }, "Add prompt"), kindSel, catSel, text, h("button", { class: "btn", onclick: add }, "Add")),
+        h("div", { class: "row" }, filter, h("span", { class: "pixel muted", style: "flex:none" }, `${rows.length}`)),
+        h("div", { class: "list" }, rows.map((p) => h("div", { class: `item ${p.active ? "" : "off"}` },
+          h("div", {}, h("span", { class: "tag" }, p.kind === "roast" ? "roast" : catName(p.category_id)), editable(p.text, async (v) => { await api("PUT", "prompts/" + p.id, { text: v }); toast("Saved"); await reload(); })),
+          h("div", { class: "acts" },
+            toggle(p.active, async () => { await api("PUT", "prompts/" + p.id, { active: !p.active }); await reload(); }),
+            h("button", { class: "del", title: "Delete", onclick: async () => { if (confirm("Delete this prompt?")) { await api("DELETE", "prompts/" + p.id); await reload(); } } }, "×"))))),
+      ];
+    }
+
+    function wildcardsTab() {
+      const text = h("input", { class: "input", placeholder: "e.g. Answer like a nature documentary narrator.", maxlength: 200 });
+      const add = async () => { await api("POST", "wildcards", { text: text.value }); toast("Wildcard added"); await reload(); };
+      text.addEventListener("keydown", (e) => e.key === "Enter" && add());
+      return [
+        h("div", { class: "card" }, h("span", { class: "label" }, "Add wildcard (secret instruction)"), text, h("button", { class: "btn", onclick: add }, "Add")),
+        h("div", { class: "list" }, data.wildcards.map((w) => h("div", { class: `item ${w.active ? "" : "off"}` },
+          editable(w.text, async (v) => { await api("PUT", "wildcards/" + w.id, { text: v }); toast("Saved"); await reload(); }),
+          h("div", { class: "acts" },
+            toggle(w.active, async () => { await api("PUT", "wildcards/" + w.id, { active: !w.active }); await reload(); }),
+            h("button", { class: "del", title: "Delete", onclick: async () => { if (confirm("Delete this wildcard?")) { await api("DELETE", "wildcards/" + w.id); await reload(); } } }, "×"))))),
+      ];
+    }
+
+    function categoriesTab() {
+      const name = h("input", { class: "input", placeholder: "New category name", maxlength: 60 });
+      const add = async () => { await api("POST", "categories", { name: name.value }); toast("Category added"); await reload(); };
+      name.addEventListener("keydown", (e) => e.key === "Enter" && add());
+      return [
+        h("div", { class: "card" }, h("span", { class: "label" }, "Add category"), name, h("button", { class: "btn", onclick: add }, "Add")),
+        h("div", { class: "list" }, data.categories.map((c) => h("div", { class: `item ${c.active ? "" : "off"}` },
+          h("div", {}, editable(c.name, async (v) => { await api("PUT", "categories/" + c.id, { name: v }); toast("Saved"); await reload(); }),
+            h("span", { class: "muted", style: "font-size:12px;padding-left:6px" }, `${data.prompts.filter((p) => p.category_id === c.id).length} prompts`)),
+          h("div", { class: "acts" },
+            toggle(c.active, async () => { await api("PUT", "categories/" + c.id, { active: !c.active }); await reload(); }),
+            h("button", { class: "del", title: "Delete", onclick: async () => { if (confirm(`Delete "${c.name}" and all its prompts?`)) { await api("DELETE", "categories/" + c.id); await reload(); } } }, "×"))))),
+      ];
+    }
+
+    const LABELS = {
+      pointsPerVote: "Points per vote received", roundWinBonus: "Bonus for winning a round", wildcardBonus: "Bonus for nailing the wildcard", roastWinBonus: "Bonus for winning the roast battle",
+      introSeconds: "Round intro (seconds)", writingSeconds: "Writing time (seconds)", roastWritingSeconds: "Roast writing time (seconds)", votingSeconds: "Voting time (seconds)", resultsSeconds: "Results screen (seconds)",
+      minPlayers: "Minimum players", maxPlayers: "Maximum players", maxAnswerLength: "Max answer length (characters)",
+    };
+    function settingsTab() {
+      const s = structuredClone(data.settings);
+      const group = (title, key) => h("div", { class: "card" }, h("span", { class: "label" }, title),
+        h("div", { class: "grid2" }, Object.entries(s[key]).map(([k, v]) => h("label", {}, h("span", { style: "font-size:14px" }, LABELS[k] || k),
+          h("input", { class: "input", type: "number", min: 0, value: v, onchange: (e) => (s[key][k] = Number(e.target.value)) })))));
+      return [
+        group("Scoring", "scoring"), group("Timers", "timers"), group("Game", "game"),
+        h("button", { class: "btn", onclick: async () => { data.settings = await api("PUT", "settings", s); toast("Settings saved. New games use them."); render(); } }, "Save settings"),
+        h("button", { class: "link", onclick: async () => { if (confirm("Reset all settings to default?")) { data.settings = await api("DELETE", "settings"); render(); } } }, "Reset to defaults"),
+      ];
+    }
+
+    function render() {
+      const tabs = [["prompts", "Prompts"], ["wildcards", "Wildcards"], ["categories", "Categories"], ["settings", "Scoring & timers"]];
+      const body = { prompts: promptsTab, wildcards: wildcardsTab, categories: categoriesTab, settings: settingsTab }[tab]();
+      $app.replaceChildren(h("section", { class: "screen", style: "animation:none" },
+        h("div", { class: "row", style: "justify-content:space-between;padding-top:12px" },
+          h("h1", { class: "h1", style: "color:var(--pink)" }, "sinlash admin"),
+          h("button", { class: "link", onclick: () => { sessionStorage.removeItem("sinlash:admin"); token = ""; renderLogin(); } }, "Log out")),
+        h("div", { class: "tabs", role: "tablist" }, tabs.map(([id, label]) => h("button", { class: "chip", role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; render(); } }, label))),
+        body));
+    }
+
+    token ? reload().catch(() => {}) : renderLogin();
+  </script>
+</body>
+</html>
