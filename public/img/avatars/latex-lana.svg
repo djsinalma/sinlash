@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Latex Lena">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Latex Lana">
   
   <defs>
-    <linearGradient id="sun-latex-lena" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fc048c"/><stop offset="1" stop-color="#121212"/></linearGradient>
-    <clipPath id="disc-latex-lena"><circle cx="100" cy="100" r="96"/></clipPath>
+    <linearGradient id="sun-latex-lana" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fc048c"/><stop offset="1" stop-color="#121212"/></linearGradient>
+    <clipPath id="disc-latex-lana"><circle cx="100" cy="100" r="96"/></clipPath>
   </defs>
   <circle cx="100" cy="100" r="96" fill="#121212"/>
-  <g clip-path="url(#disc-latex-lena)">
-    <circle cx="100" cy="92" r="70" fill="url(#sun-latex-lena)"/>
+  <g clip-path="url(#disc-latex-lana)">
+    <circle cx="100" cy="92" r="70" fill="url(#sun-latex-lana)"/>
     <rect x="0" y="128" width="200" height="3" fill="#121212" opacity="0.55"/><rect x="0" y="140" width="200" height="4" fill="#121212" opacity="0.55"/><rect x="0" y="150" width="200" height="5" fill="#121212" opacity="0.55"/><rect x="0" y="158" width="200" height="6" fill="#121212" opacity="0.55"/><rect x="0" y="165" width="200" height="7" fill="#121212" opacity="0.55"/>
     <path d="M0 150 L200 150 L200 200 L0 200Z" fill="#121212" opacity="0.35"/>
     <g stroke="#fc048c" stroke-width="1.2" opacity="0.5">
@@ -14,12 +14,12 @@
       <line x1="100" y1="150" x2="100" y2="200"/><line x1="100" y1="150" x2="40" y2="200"/><line x1="100" y1="150" x2="160" y2="200"/><line x1="100" y1="150" x2="-20" y2="200"/><line x1="100" y1="150" x2="220" y2="200"/>
     </g>
   </g>
-  <g clip-path="url(#disc-latex-lena)">
+  <g clip-path="url(#disc-latex-lana)">
     <circle cx="100" cy="34" r="16" fill="#111111" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     
-  <defs><clipPath id="body-latex-lena"><path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z"/></clipPath></defs>
+  <defs><clipPath id="body-latex-lana"><path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z"/></clipPath></defs>
   <path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z" fill="#0d0d0d" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M140 146 C166 156 182 176 182 210 L150 210 C150 186 146 164 140 146Z" fill="#121212" opacity="0.22" clip-path="url(#body-latex-lena)"/>
+  <path d="M140 146 C166 156 182 176 182 210 L150 210 C150 186 146 164 140 146Z" fill="#121212" opacity="0.22" clip-path="url(#body-latex-lana)"/>
   <path d="M62 160 C70 150 82 146 92 150" stroke="#fff" stroke-width="4" fill="none" opacity="0.55" stroke-linecap="round"/><path d="M128 170 C138 162 146 162 152 168" stroke="#fff" stroke-width="3" fill="none" opacity="0.35" stroke-linecap="round"/>
     <path d="M86 118 L86 146 C92 152 108 152 114 146 L114 118Z" fill="#8a5a3c" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M86 132 C94 138 106 138 114 132 L114 120 L86 120Z" fill="#121212" opacity="0.18"/>
     

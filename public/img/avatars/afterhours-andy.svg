@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Afterhours Ali">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Afterhours Andy">
   
   <defs>
-    <linearGradient id="sun-afterhours-ali" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00e0ff"/><stop offset="1" stop-color="#6a1b9a"/></linearGradient>
-    <clipPath id="disc-afterhours-ali"><circle cx="100" cy="100" r="96"/></clipPath>
+    <linearGradient id="sun-afterhours-andy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00e0ff"/><stop offset="1" stop-color="#6a1b9a"/></linearGradient>
+    <clipPath id="disc-afterhours-andy"><circle cx="100" cy="100" r="96"/></clipPath>
   </defs>
   <circle cx="100" cy="100" r="96" fill="#121212"/>
-  <g clip-path="url(#disc-afterhours-ali)">
-    <circle cx="100" cy="92" r="70" fill="url(#sun-afterhours-ali)"/>
+  <g clip-path="url(#disc-afterhours-andy)">
+    <circle cx="100" cy="92" r="70" fill="url(#sun-afterhours-andy)"/>
     <rect x="0" y="128" width="200" height="3" fill="#121212" opacity="0.55"/><rect x="0" y="140" width="200" height="4" fill="#121212" opacity="0.55"/><rect x="0" y="150" width="200" height="5" fill="#121212" opacity="0.55"/><rect x="0" y="158" width="200" height="6" fill="#121212" opacity="0.55"/><rect x="0" y="165" width="200" height="7" fill="#121212" opacity="0.55"/>
     <path d="M0 150 L200 150 L200 200 L0 200Z" fill="#121212" opacity="0.35"/>
     <g stroke="#00e0ff" stroke-width="1.2" opacity="0.5">
@@ -14,12 +14,12 @@
       <line x1="100" y1="150" x2="100" y2="200"/><line x1="100" y1="150" x2="40" y2="200"/><line x1="100" y1="150" x2="160" y2="200"/><line x1="100" y1="150" x2="-20" y2="200"/><line x1="100" y1="150" x2="220" y2="200"/>
     </g>
   </g>
-  <g clip-path="url(#disc-afterhours-ali)">
+  <g clip-path="url(#disc-afterhours-andy)">
     
     
-  <defs><clipPath id="body-afterhours-ali"><path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z"/></clipPath></defs>
+  <defs><clipPath id="body-afterhours-andy"><path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z"/></clipPath></defs>
   <path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z" fill="#3b3b3b" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M140 146 C166 156 182 176 182 210 L150 210 C150 186 146 164 140 146Z" fill="#121212" opacity="0.22" clip-path="url(#body-afterhours-ali)"/>
+  <path d="M140 146 C166 156 182 176 182 210 L150 210 C150 186 146 164 140 146Z" fill="#121212" opacity="0.22" clip-path="url(#body-afterhours-andy)"/>
   
     <path d="M86 118 L86 146 C92 152 108 152 114 146 L114 118Z" fill="#c58c63" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M86 132 C94 138 106 138 114 132 L114 120 L86 120Z" fill="#121212" opacity="0.18"/>
     
