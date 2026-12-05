@@ -264,7 +264,7 @@ select.input option { background: #1b1b1b; color: var(--text); }
 
 /* ---- lobby table ---------------------------------------------------------------- */
 .tablescene { position: relative; border-radius: 12px; overflow: hidden; padding: 14px 8px 12px; display: grid; gap: 0;
-  background: linear-gradient(rgba(18, 10, 22, 0.55), rgba(18, 10, 22, 0.75)), url("/img/home-scene.svg?v=2026-12-05.4") 50% 78% / 260% auto no-repeat, #24121f; }
+  background: linear-gradient(rgba(18, 10, 22, 0.55), rgba(18, 10, 22, 0.75)), url("/img/home-scene.svg?v=2026-12-05.5") 50% 78% / 260% auto no-repeat, #24121f; }
 .tablescene__row { display: flex; justify-content: center; gap: 4px; position: relative; }
 .tablescene__row--back { z-index: 1; margin-bottom: -22px; }
 .tablescene__row--front { z-index: 3; margin-top: -16px; }
@@ -301,3 +301,9 @@ select.input option { background: #1b1b1b; color: var(--text); }
 .decree__av { position: relative; line-height: 0; animation: pop 0.6s var(--pop) both; }
 .podium__avatars .av-wrap { margin-top: 26px; }
 @keyframes crownbob { from { transform: translateX(-50%) rotate(-8deg) translateY(0); } to { transform: translateX(-50%) rotate(-4deg) translateY(-4px); } }
+
+/* ---- QR invite ------------------------------------------------------------------ */
+.qr { display: block; width: 148px; padding: 0; border: 3px solid var(--pink); border-radius: 12px; overflow: hidden; background: #fff; cursor: zoom-in; line-height: 0; box-shadow: 0 0 18px rgba(252, 4, 140, 0.35); }
+.qr svg { width: 100%; height: auto; display: block; }
+.qr--big { width: min(78vw, 360px); cursor: default; }
+.qr-full { position: fixed; inset: 0; z-index: 50; background: rgba(10, 6, 12, 0.94); display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; animation: in 0.25s var(--pop) both; }

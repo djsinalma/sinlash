@@ -2,7 +2,9 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-05.4";
+const BUILD = "2026-12-05.5";
+
+import qrcode from "/vendor/qrcode.mjs";
 
 const $app = document.getElementById("app");
 const $toast = document.getElementById("toast");
@@ -321,6 +323,33 @@ function waitingList(label) {
   );
 }
 
+// QR code for the invite link: scan it and you land on the join screen with the code filled in.
+function qrSvg(text) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 2;
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code to join"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#121212"/></svg>`;
+}
+
+function qrBlock(url) {
+  const box = h("button", { class: "qr", "aria-label": "Show QR code bigger", title: "Tap to enlarge" });
+  box.innerHTML = qrSvg(url);
+  box.addEventListener("click", () => {
+    const big = h("div", { class: "qr-full", role: "dialog", "aria-label": "QR code to join" },
+      h("p", { class: "eyebrow" }, "scan to join"),
+      h("div", { class: "qr qr--big" }),
+      h("p", { class: "code-box__code" }, state.code),
+      h("p", { class: "muted" }, "Tap anywhere to close"));
+    big.querySelector(".qr--big").innerHTML = qrSvg(url);
+    big.addEventListener("click", () => big.remove());
+    document.body.append(big);
+  });
+  return box;
+}
+
 // The lobby table: everyone in the room sits at a beer table in the sunset yard.
 function tableScene(players) {
   const seated = players.filter((p) => p.connected);
@@ -377,6 +406,8 @@ function renderLobby() {
     h("div", { class: "code-box" },
       h("span", { class: "label" }, "Room code"),
       h("span", { class: "code-box__code" }, state.code),
+      qrBlock(shareUrl),
+      h("span", { class: "pixel muted", style: "font-size:8px" }, "scan to join · no typing"),
       h("button", { class: "btn btn--ghost btn--small", onclick: share }, "Invite friends"),
     ),
     h("div", { class: "card select" },
