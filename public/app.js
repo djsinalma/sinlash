@@ -2,7 +2,7 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-05.2";
+const BUILD = "2026-12-05.3";
 
 const $app = document.getElementById("app");
 const $toast = document.getElementById("toast");
@@ -45,7 +45,7 @@ const ROSTER = [
   {
     "id": "sin-alma",
     "name": "Sin Alma",
-    "tag": "Your host. Sin in paradise."
+    "tag": "your idol's favorite dj. born to sin!"
   },
   {
     "id": "fur-fifi",
@@ -75,12 +75,32 @@ const ROSTER = [
   {
     "id": "kinky-karo",
     "name": "Kinky Karo",
-    "tag": "Knows every darkroom by name"
+    "tag": "Knows every darkroom by name, position and taste."
   },
   {
     "id": "hinge-heidi",
     "name": "Hinge Heidi",
     "tag": "Swiping between sets"
+  },
+  {
+    "id": "poly-pascal",
+    "name": "Poly Pascal",
+    "tag": "Brought his partner, her partner and their partner"
+  },
+  {
+    "id": "horny-hannah",
+    "name": "Horny Hannah",
+    "tag": "Already flirting with the bouncer"
+  },
+  {
+    "id": "sidequest-simon",
+    "name": "Sidequest Simon",
+    "tag": "Went for a lighter, came back with a band"
+  },
+  {
+    "id": "rambling-rosalie",
+    "name": "Rambling Rosalie",
+    "tag": "Long story short... it's not short"
   }
 ];
 
@@ -211,6 +231,7 @@ requestAnimationFrame(tick);
 // ---- screens ---------------------------------------------------------------------
 function renderHome() {
   $app.replaceChildren();
+  document.body.classList.add("is-home");
   const name = localStorage.getItem("sinlash:name") || "";
   const presetCode = (params.get("room") || "").toUpperCase();
   const nameIn = h("input", { class: "input", id: "name", maxlength: 16, placeholder: "Your name", autocomplete: "nickname", value: name, enterkeyhint: "next" });
@@ -572,6 +593,7 @@ function render() {
     const prevDuel = screenKey.split(":").slice(0, 4).join(":");
     if (state.phase === "voting" && prevDuel !== key.split(":").slice(0, 4).join(":")) { ui.vote = null; ui.checks = new Set(); }
     screenKey = key;
+    document.body.classList.remove("is-home");
     tick.total = state.phaseEndsAt ? Math.max(1, state.phaseEndsAt - (Date.now() + clockOffset)) : 1;
     const view = { lobby: renderLobby, intro: renderIntro, writing: renderWriting, voting: renderVoting, reveal: renderReveal, results: renderResults, final: renderFinal }[state.phase];
     $app.replaceChildren(view());

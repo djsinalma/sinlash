@@ -24,7 +24,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--body); -webkit-font-smoothing: antialiased; }
-body { min-height: 100svh; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+body { background: transparent; min-height: 100svh; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
 button, input, textarea { font: inherit; color: inherit; }
 ::selection { background: var(--pink); color: var(--bg); }
 
@@ -42,6 +42,12 @@ button, input, textarea { font: inherit; color: inherit; }
   opacity: 0.55;
 }
 .bg__glow { position: absolute; left: 50%; top: 38%; width: 140vmax; height: 60vmax; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(252, 4, 140, 0.18), transparent); }
+.bg__scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; opacity: 0; transition: opacity 0.6s ease; }
+.bg::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease; background: linear-gradient(rgba(18, 18, 18, 0.7), rgba(18, 18, 18, 0.2) 38%, rgba(18, 18, 18, 0.12) 70%, rgba(18, 18, 18, 0.55)); }
+.is-home .bg__scene, .is-home .bg::after { opacity: 1; }
+.is-home .bg__grid, .is-home .bg__glow { display: none; }
+.is-home .card { background: rgba(22, 16, 24, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-color: rgba(255, 255, 255, 0.14); }
+.is-home .foot a { color: #f4f4f4; text-shadow: 0 1px 6px #000; }
 @keyframes grid { to { background-position: 0 36px, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .bg__grid { animation: none; } * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 

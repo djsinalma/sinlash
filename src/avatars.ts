@@ -3,7 +3,7 @@ export const AVATARS = [
   {
     "id": "sin-alma",
     "name": "Sin Alma",
-    "tag": "Your host. Sin in paradise."
+    "tag": "your idol's favorite dj. born to sin!"
   },
   {
     "id": "fur-fifi",
@@ -33,12 +33,32 @@ export const AVATARS = [
   {
     "id": "kinky-karo",
     "name": "Kinky Karo",
-    "tag": "Knows every darkroom by name"
+    "tag": "Knows every darkroom by name, position and taste."
   },
   {
     "id": "hinge-heidi",
     "name": "Hinge Heidi",
     "tag": "Swiping between sets"
+  },
+  {
+    "id": "poly-pascal",
+    "name": "Poly Pascal",
+    "tag": "Brought his partner, her partner and their partner"
+  },
+  {
+    "id": "horny-hannah",
+    "name": "Horny Hannah",
+    "tag": "Already flirting with the bouncer"
+  },
+  {
+    "id": "sidequest-simon",
+    "name": "Sidequest Simon",
+    "tag": "Went for a lighter, came back with a band"
+  },
+  {
+    "id": "rambling-rosalie",
+    "name": "Rambling Rosalie",
+    "tag": "Long story short... it's not short"
   }
 ];
 export const AVATAR_IDS = new Set(AVATARS.map((a) => a.id));

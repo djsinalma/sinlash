@@ -8,14 +8,18 @@ const Ow = (w = 4) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="roun
 const O = Ow();
 
 export const AVATARS = [
-  { id: "sin-alma", name: "Sin Alma", tag: "Your host. Sin in paradise.", skin: "#e9b996", hair: "quiff", hairColor: "#1b1b1b", eyes: "visor", top: "#121212", acc: ["headphones-neck", "stamp"], mouth: "smirk", bg: ["#fc048c", "#121212"] },
+  { id: "sin-alma", name: "Sin Alma", tag: "your idol's favorite dj. born to sin!", skin: "#f1c2a2", hair: "curly", hairColor: "#7a4a24", eyes: "smile", top: "#1f6b4a", acc: ["stubble", "mustache", "blush", "headphones-neck"], mouth: "bigsmile", bg: ["#fc048c", "#121212"] },
   { id: "fur-fifi", name: "Fur Fifi", tag: "Arrived Friday, leaves Tuesday", skin: "#f6d3bb", hair: "bob", hairColor: "#ff6ec7", eyes: "cat", top: "#ffffff", acc: ["fur", "glitter"], mouth: "kiss", bg: ["#ff9a3c", "#fc048c"] },
   { id: "latex-lana", name: "Latex Lana", tag: "Dress code is a lifestyle", skin: "#8a5a3c", hair: "bun", hairColor: "#111111", eyes: "lashes", top: "latex", acc: ["choker"], mouth: "smirk", bg: ["#fc048c", "#121212"] },
   { id: "tracksuit-tobi", name: "Tracksuit Tobi", tag: "Whistle at every drop", skin: "#e8b48f", hair: "mullet", hairColor: "#c98b3a", eyes: "round", top: "track", acc: ["whistle"], mouth: "open", bg: ["#3dffa2", "#00a6c8"] },
   { id: "afterhours-andy", name: "Afterhours Andy", tag: "Still going, somehow", skin: "#c58c63", hair: "messy", hairColor: "#3a2618", eyes: "tired", top: "#3b3b3b", acc: ["bottle"], mouth: "wobble", bg: ["#00e0ff", "#6a1b9a"] },
   { id: "wodka-willy", name: "Wodka Willy", tag: "Just one more round", skin: "#f2c09c", hair: "buzz", hairColor: "#a0522d", eyes: "dizzy", top: "#2a5bd7", acc: ["blush", "vodka"], mouth: "grin", bg: ["#00e0ff", "#2a5bd7"] },
-  { id: "kinky-karo", name: "Kinky Karo", tag: "Knows every darkroom by name", skin: "#d9a07a", hair: "bob", hairColor: "#d7263d", eyes: "cat", top: "#141414", acc: ["harness", "ears", "spikes"], mouth: "smirk", bg: ["#d7263d", "#3b0a45"] },
+  { id: "kinky-karo", name: "Kinky Karo", tag: "Knows every darkroom by name, position and taste.", skin: "#d9a07a", hair: "bob", hairColor: "#d7263d", eyes: "cat", top: "#141414", acc: ["harness", "ears", "spikes"], mouth: "smirk", bg: ["#d7263d", "#3b0a45"] },
   { id: "hinge-heidi", name: "Hinge Heidi", tag: "Swiping between sets", skin: "#f6d3bb", hair: "braids", hairColor: "#f3d36b", eyes: "lashes", top: "#ff9ad5", acc: ["phone", "hearts"], mouth: "grin", bg: ["#ff9ad5", "#9b6bff"] },
+  { id: "poly-pascal", name: "Poly Pascal", tag: "Brought his partner, her partner and their partner", skin: "#b07850", hair: "twists", hairColor: "#1e1410", eyes: "round", top: "poly", acc: ["infinity", "earrings"], mouth: "grin", bg: ["#2a5bd7", "#d7263d"] },
+  { id: "horny-hannah", name: "Horny Hannah", tag: "Already flirting with the bouncer", skin: "#f3c7a8", hair: "big", hairColor: "#b5122e", eyes: "lashes", top: "#d7263d", acc: ["horns", "earrings"], mouth: "kiss", bg: ["#ff4d6d", "#6a0d2b"] },
+  { id: "sidequest-simon", name: "Sidequest Simon", tag: "Went for a lighter, came back with a band", skin: "#e6b08a", hair: "mullet", hairColor: "#2b2b2b", hat: "cap", eyes: "round", top: "#ff9a3c", acc: ["straps", "quest"], mouth: "open", bg: ["#ffd84a", "#3dffa2"] },
+  { id: "rambling-rosalie", name: "Rambling Rosalie", tag: "Long story short... it's not short", skin: "#e9b38f", hair: "bob", hairColor: "#9b6bff", eyes: "round", top: "sequins", acc: ["bubbles", "earrings"], mouth: "talk", bg: ["#9b6bff", "#00e0ff"] },
 ];
 
 function shade(hex, f) {
@@ -45,7 +49,7 @@ function background(a, id) {
 }
 
 function torso(a, id) {
-  const base = { mesh: "#1a1a1a", latex: "#0d0d0d", track: "#3b2bd6", sequins: "#c9c9d6" }[a.top] ?? a.top;
+  const base = { poly: "#2a5bd7", mesh: "#1a1a1a", latex: "#0d0d0d", track: "#3b2bd6", sequins: "#c9c9d6" }[a.top] ?? a.top;
   let extra = "";
   if (a.top === "mesh") {
     extra = `<g clip-path="url(#body-${id})" stroke="#555" stroke-width="1.4">${Array.from({ length: 16 }, (_, i) => `<line x1="${i * 14 - 20}" y1="130" x2="${i * 14 + 40}" y2="210"/><line x1="${i * 14 + 40}" y1="130" x2="${i * 14 - 20}" y2="210"/>`).join("")}</g>`;
@@ -53,6 +57,8 @@ function torso(a, id) {
     extra = `<path d="M62 160 C70 150 82 146 92 150" stroke="#fff" stroke-width="4" fill="none" opacity="0.55" stroke-linecap="round"/><path d="M128 170 C138 162 146 162 152 168" stroke="#fff" stroke-width="3" fill="none" opacity="0.35" stroke-linecap="round"/>`;
   } else if (a.top === "track") {
     extra = `<g clip-path="url(#body-${id})"><rect x="34" y="140" width="9" height="70" fill="#fff" transform="rotate(14 38 170)"/><rect x="157" y="140" width="9" height="70" fill="#fff" transform="rotate(-14 162 170)"/><path d="M100 146 L100 210" stroke="${INK}" stroke-width="3"/><rect x="96" y="150" width="8" height="12" rx="2" fill="#ddd" stroke="${INK}" stroke-width="2"/></g>`;
+  } else if (a.top === "poly") {
+    extra = `<g clip-path="url(#body-${id})"><rect x="0" y="140" width="200" height="24" fill="#2a5bd7"/><rect x="0" y="164" width="200" height="22" fill="#d7263d"/><rect x="0" y="186" width="200" height="24" fill="#141414"/></g>`;
   } else if (a.top === "sequins") {
     extra = `<g clip-path="url(#body-${id})">${Array.from({ length: 70 }, (_, i) => { const x = 22 + (i % 14) * 12 + ((Math.floor(i / 14) % 2) * 6); const y = 146 + Math.floor(i / 14) * 11; return `<circle cx="${x}" cy="${y}" r="3.4" fill="${i % 3 ? "#ffffff" : i % 2 ? "#fc048c" : "#00e0ff"}" opacity="0.85"/>`; }).join("")}</g>`;
   }
@@ -89,6 +95,8 @@ function eyes(a) {
       return `<path d="M78 90 C82 94 90 94 94 90" fill="none" ${O}/><path d="M106 90 C110 94 118 94 122 90" fill="none" ${O}/><path d="M76 80 L94 82 M106 82 L124 80" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
     case "tired":
       return `<circle cx="86" cy="89" r="5" fill="#fff" ${Ow(3)}/><circle cx="114" cy="89" r="5" fill="#fff" ${Ow(3)}/><circle cx="87" cy="90" r="2.2" fill="${INK}"/><circle cx="113" cy="90" r="2.2" fill="${INK}"/><path d="M78 86 L94 86 M106 86 L122 86" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><path d="M79 97 C84 101 90 101 94 98 M106 98 C110 101 116 101 121 97" stroke="#6a1b9a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.7"/><path d="M80 94 L76 104 M120 94 L124 102" stroke="${INK}" stroke-width="2" opacity="0.6" stroke-linecap="round"/>`;
+    case "smile":
+      return `<path d="M79 91 C82 85 90 85 93 91" fill="none" ${O}/><path d="M107 91 C110 85 118 85 121 91" fill="none" ${O}/><circle cx="86" cy="88.5" r="2.6" fill="#4a2a14"/><circle cx="114" cy="88.5" r="2.6" fill="#4a2a14"/><path d="M76 79 C82 75 90 75 95 78 M105 78 C110 75 118 75 124 79" stroke="#6a3c1c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M74 94 L70 96 M126 94 L130 96" stroke="${INK}" stroke-width="2" stroke-linecap="round" opacity="0.6"/>`;
     case "dizzy":
       return `<g fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"><path d="M82 85 C88 82 91 90 86 92 C82 93 81 88 85 87"/><path d="M110 85 C116 82 119 90 114 92 C110 93 109 88 113 87"/></g><path d="M78 79 C82 77 90 78 94 81 M106 81 C110 78 118 77 122 79" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
     default:
@@ -99,6 +107,8 @@ function eyes(a) {
 function mouth(a) {
   switch (a.mouth) {
     case "grin": return `<path d="M86 116 C92 124 108 124 114 116 Z" fill="#fff" ${Ow(3)}/>`;
+    case "bigsmile": return `<path d="M82 112 C88 128 112 128 118 112 C106 116 94 116 82 112Z" fill="#fff" ${Ow(3)}/><path d="M86 114 C96 116 104 116 114 114" stroke="#c7c7c7" stroke-width="1.5" fill="none"/>`;
+    case "talk": return `<path d="M88 113 C92 128 108 128 112 113 C104 116 96 116 88 113Z" fill="#5a1430" ${Ow(3)}/><path d="M93 121 C97 118 103 118 107 121" fill="#ff6b8b"/>`;
     case "kiss": return `<path d="M92 117 C95 112 99 114 100 115 C101 114 105 112 108 117 C105 122 95 122 92 117Z" fill="#fc048c" ${Ow(3)}/>`;
     case "smirk": return `<path d="M90 118 C98 121 106 119 112 113" fill="none" ${O}/>`;
     case "open": return `<ellipse cx="100" cy="118" rx="7" ry="6" fill="#5a1430" ${Ow(3)}/>`;
@@ -126,6 +136,7 @@ function hairFront(a) {
     case "twists": return Array.from({ length: 9 }, (_, i) => { const x = 66 + i * 8.5; const h = 16 + ((i * 7) % 9); return `<rect x="${x - 4}" y="${50 - h + Math.abs(4 - i) * 2}" width="9" height="${h + 14}" rx="4.5" fill="${c}" ${Ow(3)}/>`; }).join("");
     case "big": return `<path d="M64 86 C60 52 84 38 104 40 C124 42 140 58 136 86 C126 70 108 60 96 56 C86 66 74 74 64 86Z" fill="${c}" ${O}/>`;
     case "quiff": return `<path d="M66 84 C62 60 74 42 96 38 C104 30 122 30 130 40 C122 40 116 44 114 48 C128 52 136 66 134 84 C128 72 118 62 104 60 C90 60 76 68 66 84Z" fill="${c}" ${O}/><path d="M100 40 C108 36 118 36 124 40" stroke="#555" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    case "curly": return `<path d="M64 88 C56 74 60 58 70 52 C68 42 80 36 88 40 C92 32 106 30 112 38 C120 34 132 40 132 50 C142 56 142 72 136 88 C132 78 126 70 120 66 C116 72 108 72 104 66 C98 72 88 72 84 66 C78 70 70 78 64 88Z" fill="${c}" ${O}/><g fill="none" stroke="${shade(c, 0.6)}" stroke-width="2.5" stroke-linecap="round"><path d="M76 54 C80 50 86 52 86 56"/><path d="M96 44 C100 40 106 42 106 46"/><path d="M116 50 C120 48 124 50 124 54"/><path d="M70 66 C72 62 76 62 78 64"/></g><path d="M66 86 C64 94 66 100 68 104" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M134 86 C136 94 134 100 132 104" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
     case "braids": return `<path d="M64 86 C62 56 80 42 100 42 C120 42 138 56 136 86 C126 70 114 62 100 62 C86 62 74 70 64 86Z" fill="${c}" ${O}/><path d="M100 44 L100 62" stroke="${shade(c, 0.7)}" stroke-width="2.5"/>${[0,1,2,3].map((i) => `<ellipse cx="62" cy="${100 + i * 13}" rx="7" ry="8" fill="${c}" ${Ow(3)}/><ellipse cx="138" cy="${100 + i * 13}" rx="7" ry="8" fill="${c}" ${Ow(3)}/>`).join("")}<rect x="56" y="148" width="12" height="5" rx="2" fill="#fc048c"/><rect x="132" y="148" width="12" height="5" rx="2" fill="#fc048c"/>`;
     case "messy": return `<path d="M64 86 C58 70 62 56 70 50 L68 40 L80 46 L84 34 L94 44 L102 32 L108 44 L120 36 L120 48 L132 46 L130 58 C138 66 138 76 136 86 C128 74 120 66 110 64 L104 72 L96 62 L86 72 L82 62 C74 68 68 76 64 86Z" fill="${c}" ${O}/>`;
     default: return "";
@@ -133,6 +144,7 @@ function hairFront(a) {
 }
 
 function hat(a) {
+  if (a.hat === "cap") return `<path d="M68 74 C66 50 82 40 100 40 C118 40 134 50 132 74 C120 66 80 66 68 74Z" fill="#00a6c8" ${O}/><path d="M118 64 C134 62 152 64 158 70 C154 76 140 76 128 72Z" fill="#00a6c8" ${O}/><circle cx="100" cy="42" r="4" fill="#00a6c8" ${Ow(3)}/><path d="M84 56 L94 50" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>`;
   if (a.hat !== "bucket") return "";
   return `<path d="M70 70 C70 48 84 38 100 38 C116 38 130 48 130 70Z" fill="#f2f2f2" ${O}/><path d="M54 76 C70 64 130 64 146 76 C150 82 144 86 136 84 C118 78 82 78 64 84 C56 86 50 82 54 76Z" fill="#f2f2f2" ${O}/><path d="M74 60 L126 60" stroke="#fc048c" stroke-width="5"/>`;
 }
@@ -157,6 +169,13 @@ function accessories(a) {
     if (x === "spikes") out += `<path d="M86 134 C94 140 106 140 114 134" stroke="${INK}" stroke-width="8" fill="none"/>${[88, 95, 102, 109].map((xx) => `<path d="M${xx} 140 L${xx + 2.5} 146 L${xx + 5} 140Z" fill="#d9d9d9" ${Ow(1.5)}/>`).join("")}`;
     if (x === "phone") out += `<g transform="rotate(-12 148 172)"><rect x="134" y="146" width="30" height="50" rx="6" fill="#1a1a1a" ${Ow(3)}/><rect x="138" y="152" width="22" height="36" rx="2" fill="#fc048c"/><path d="M149 176 C141 170 142 162 147 163 C148 163 149 164 149 165 C149 164 150 163 151 163 C156 162 157 170 149 176Z" fill="#fff"/></g><ellipse cx="146" cy="196" rx="12" ry="8" fill="${a.skin}" ${Ow(3)}/>`;
     if (x === "hearts") out += `<g fill="#fc048c" ${Ow(2)}><path d="M40 70 C30 62 32 54 38 55 C40 55 41 57 41 58 C41 57 42 55 44 55 C50 54 51 62 40 70Z"/><path d="M164 56 C157 50 158 44 163 45 C164 45 165 46 165 47 C165 46 166 45 167 45 C172 44 172 50 164 56Z"/></g>`;
+    if (x === "stubble") out += `<path d="M72 106 C76 124 88 134 100 134 C112 134 124 124 128 106 C122 120 112 126 100 126 C88 126 78 120 72 106Z" fill="#7a4a24" opacity="0.28"/><g fill="#7a4a24" opacity="0.45">${Array.from({ length: 22 }, (_, i) => `<circle cx="${80 + (i * 37) % 40}" cy="${120 + (i * 13) % 12}" r="0.9"/>`).join("")}</g>`;
+    if (x === "mustache") out += `<path d="M82 112 C86 104 94 104 100 108 C106 104 114 104 118 112 C112 110 106 112 100 112 C94 112 88 110 82 112Z" fill="#a0602c" ${Ow(2.5)}/>`;
+    if (x === "infinity") out += `<g transform="translate(132 168)"><circle r="12" fill="#ffd84a" ${Ow(3)}/><path d="M-7 0 C-7 -6 -1 -4 0 0 C1 4 7 6 7 0 C7 -6 1 -4 0 0 C-1 4 -7 6 -7 0Z" fill="none" stroke="#d7263d" stroke-width="2.6"/></g>`;
+    if (x === "horns") out += `<path d="M74 58 C66 46 66 34 72 26 C74 38 82 46 88 50Z" fill="#fc048c" ${O}/><path d="M126 58 C134 46 134 34 128 26 C126 38 118 46 112 50Z" fill="#fc048c" ${O}/>`;
+    if (x === "straps") out += `<path d="M66 150 L74 212 M134 150 L126 212" stroke="#2b2b2b" stroke-width="9"/><path d="M66 150 L74 212 M134 150 L126 212" stroke="#555" stroke-width="2"/><rect x="66" y="180" width="12" height="8" rx="2" fill="#ffd84a" ${Ow(2)}/><rect x="122" y="180" width="12" height="8" rx="2" fill="#ffd84a" ${Ow(2)}/>`;
+    if (x === "quest") out += `<g transform="translate(146 34)"><path d="M0 -20 L10 -10 L0 0 L-10 -10Z" fill="#ffd84a" ${Ow(3)} transform="translate(0 6) scale(1.3)"/><path d="M0 -12 L0 -2" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><circle cx="0" cy="4" r="1.8" fill="${INK}"/></g>`;
+    if (x === "bubbles") out += `<g transform="translate(142 42) scale(0.8)"><path d="M-22 -14 L22 -14 C28 -14 30 -12 30 -6 L30 6 C30 12 28 14 22 14 L-6 14 L-14 22 L-12 14 L-22 14 C-28 14 -30 12 -30 6 L-30 -6 C-30 -12 -28 -14 -22 -14Z" fill="#fff" ${Ow(3)}/><circle cx="-12" cy="0" r="3.2" fill="${INK}"/><circle cx="0" cy="0" r="3.2" fill="${INK}"/><circle cx="12" cy="0" r="3.2" fill="${INK}"/></g><g transform="translate(56 46) scale(0.5)"><path d="M-22 -14 L22 -14 C28 -14 30 -12 30 -6 L30 6 C30 12 28 14 22 14 L12 14 L18 22 L2 14 L-22 14 C-28 14 -30 12 -30 6 L-30 -6 C-30 -12 -28 -14 -22 -14Z" fill="#fc048c" ${Ow(4)}/></g>`;
     if (x === "bottle") out += `<g transform="rotate(-18 150 170)"><rect x="140" y="146" width="20" height="44" rx="6" fill="#f2b632" ${Ow(3)}/><rect x="145" y="134" width="10" height="14" rx="2" fill="#f2b632" ${Ow(3)}/><rect x="140" y="160" width="20" height="14" fill="#1a3a8a"/><path d="M145 152 L145 184" stroke="#fff" stroke-width="2.5" opacity="0.6"/></g>`;
   }
   return out;
