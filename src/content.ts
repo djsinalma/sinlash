@@ -5,7 +5,10 @@ import { DEFAULT_SETTINGS, SEED_CATEGORIES, SEED_ROASTS, SEED_WILDCARDS, type Se
 import type { Env } from "./worker";
 import { V2_ADDITIONS } from "./content-v2";
 
-export interface Category { id: number; slug: string; name: string; active: number; sort: number }
+export interface Category { id: number; slug: string; name: string; active: number; sort: number; description: string; art: string; color: string }
+
+export const DECK_ARTS = ["discoball", "donut", "lips", "crown", "star", "cherry", "fire", "skull"];
+export const DECK_COLORS = ["pink", "violet", "sunset", "red", "cyan", "acid"];
 export interface Prompt { id: number; category_id: number | null; kind: "classic" | "roast"; text: string; active: number }
 export interface Wildcard { id: number; text: string; active: number }
 
@@ -104,6 +107,21 @@ export class Content extends DurableObject<Env> {
       this.sql.exec("UPDATE categories SET name = 'Main Character Energy · Intro Game' WHERE slug = 'main-character-energy' AND name = 'Main Character Energy'");
       this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '3')");
     }
+    if (v < 4) {
+      // Booster packs: every deck gets a short description, an art motif and a colour.
+      const cols = (this.sql.exec("PRAGMA table_info(categories)").toArray() as any[]).map((c) => c.name);
+      if (!cols.includes("description")) this.sql.exec("ALTER TABLE categories ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+      if (!cols.includes("art")) this.sql.exec("ALTER TABLE categories ADD COLUMN art TEXT NOT NULL DEFAULT 'star'");
+      if (!cols.includes("color")) this.sql.exec("ALTER TABLE categories ADD COLUMN color TEXT NOT NULL DEFAULT 'pink'");
+      const decks: [string, string, string, string][] = [
+        ["berlin-after-dark", "Bouncers, darkrooms, 72-hour raves and the Späti at 6 AM. The whole Berlin night, sleep not included.", "discoball", "violet"],
+        ["guilty-pleasures", "Pop culture, trash TV and everything you'd never admit to loving. Shameless fandom welcome.", "donut", "sunset"],
+        ["messy-friends", "Hookups, situationships and texts you should never send. Spicy and very 18+.", "lips", "red"],
+        ["main-character-energy", "The warm-up deck: get to know your crew the messy way. Perfect for the first game of the night.", "crown", "cyan"],
+      ];
+      for (const [slug, d, art, color] of decks) this.sql.exec("UPDATE categories SET description = ?, art = ?, color = ? WHERE slug = ? AND description = ''", d, art, color, slug);
+      this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '4')");
+    }
   }
 
   seed() {
@@ -136,7 +154,9 @@ export class Content extends DurableObject<Env> {
   }
 
   async publicCategories() {
-    return this.sql.exec("SELECT id, name FROM categories WHERE active = 1 ORDER BY sort, id").toArray();
+    return this.sql.exec(`SELECT c.id, c.name, c.description, c.art, c.color,
+      (SELECT COUNT(*) FROM prompts p WHERE p.category_id = c.id AND p.active = 1) AS prompts
+      FROM categories c WHERE c.active = 1 ORDER BY c.sort, c.id`).toArray();
   }
 
   async publicSettings() {
@@ -155,6 +175,8 @@ export class Content extends DurableObject<Env> {
       if (resource === "content" && req.method === "GET") {
         return json({
           categories: this.sql.exec("SELECT * FROM categories ORDER BY sort, id").toArray(),
+          arts: DECK_ARTS,
+          colors: DECK_COLORS,
           prompts: this.sql.exec("SELECT * FROM prompts ORDER BY kind, category_id, id").toArray(),
           wildcards: this.sql.exec("SELECT * FROM wildcards ORDER BY id").toArray(),
           settings: this.getSettings(),
@@ -186,7 +208,10 @@ export class Content extends DurableObject<Env> {
           const name = body.name !== undefined ? cleanText(body.name, 60) || cur.name : cur.name;
           const active = body.active !== undefined ? (body.active ? 1 : 0) : cur.active;
           const sort = body.sort !== undefined ? Number(body.sort) || 0 : cur.sort;
-          return json(this.sql.exec("UPDATE categories SET name = ?, active = ?, sort = ? WHERE id = ? RETURNING *", name, active, sort, id).one());
+          const description = body.description !== undefined ? cleanText(body.description, 200) : cur.description;
+          const art = DECK_ARTS.includes(body.art) ? body.art : cur.art;
+          const color = DECK_COLORS.includes(body.color) ? body.color : cur.color;
+          return json(this.sql.exec("UPDATE categories SET name = ?, active = ?, sort = ?, description = ?, art = ?, color = ? WHERE id = ? RETURNING *", name, active, sort, description, art, color, id).one());
         }
         if (req.method === "DELETE" && id) {
           this.sql.exec("DELETE FROM prompts WHERE category_id = ?", id);

@@ -1,0 +1,179 @@
+// Generates the sinlash character-select avatars as SVG (public/img/avatars/*.svg).
+// Bold-outline, cel-shaded busts on a synthwave sunset disc, each in a typical Berlin club outfit.
+// Run: node scripts/avatars.mjs
+import fs from "node:fs";
+
+const INK = "#121212";
+const Ow = (w = 4) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const O = Ow();
+
+export const AVATARS = [
+  { id: "harness-hans", name: "Harness Hans", tag: "Dark room regular", skin: "#f0c4a4", hair: "buzz", hairColor: "#2a2a2a", eyes: "visor", top: "#1c1c1c", acc: ["harness"], mouth: "flat", bg: ["#fc048c", "#6a1b9a"] },
+  { id: "bucket-bae", name: "Bucket Bae", tag: "Lives at the smoking area", skin: "#b9754f", hair: "none", hairColor: "#1a1a1a", hat: "bucket", eyes: "round", top: "mesh", acc: ["chains"], mouth: "grin", bg: ["#00e0ff", "#fc048c"] },
+  { id: "fur-fifi", name: "Fur Fifi", tag: "Arrived Friday, leaves Tuesday", skin: "#f6d3bb", hair: "bob", hairColor: "#ff6ec7", eyes: "cat", top: "#ffffff", acc: ["fur", "glitter"], mouth: "kiss", bg: ["#ff9a3c", "#fc048c"] },
+  { id: "latex-lena", name: "Latex Lena", tag: "Dress code is a lifestyle", skin: "#8a5a3c", hair: "bun", hairColor: "#111111", eyes: "lashes", top: "latex", acc: ["choker"], mouth: "smirk", bg: ["#fc048c", "#121212"] },
+  { id: "tracksuit-tobi", name: "Tracksuit Tobi", tag: "Whistle at every drop", skin: "#e8b48f", hair: "mullet", hairColor: "#c98b3a", eyes: "round", top: "track", acc: ["whistle"], mouth: "open", bg: ["#3dffa2", "#00a6c8"] },
+  { id: "dj-sweaty", name: "DJ Sweaty", tag: "Unreleased IDs only", skin: "#6e4430", hair: "twists", hairColor: "#141414", eyes: "closed", top: "#fc048c", acc: ["headphones", "sweat"], mouth: "grin", bg: ["#9b6bff", "#fc048c"] },
+  { id: "glitter-queen", name: "Glitter Queen", tag: "Main character, obviously", skin: "#d9a07a", hair: "big", hairColor: "#f5e663", eyes: "lashes", top: "sequins", acc: ["earrings"], mouth: "kiss", bg: ["#fc048c", "#ffd84a"] },
+  { id: "afterhours-ali", name: "Afterhours Ali", tag: "Still going, somehow", skin: "#c58c63", hair: "messy", hairColor: "#3a2618", eyes: "tired", top: "#3b3b3b", acc: ["bottle"], mouth: "wobble", bg: ["#00e0ff", "#6a1b9a"] },
+];
+
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f < 1 ? v * f : v + (255 - v) * (f - 1)))));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+function background(a, id) {
+  const [c1, c2] = a.bg;
+  const stripes = [128, 140, 150, 158, 165].map((y, i) => `<rect x="0" y="${y}" width="200" height="${3 + i}" fill="${INK}" opacity="0.55"/>`).join("");
+  return `
+  <defs>
+    <linearGradient id="sun-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+    <clipPath id="disc-${id}"><circle cx="100" cy="100" r="96"/></clipPath>
+  </defs>
+  <circle cx="100" cy="100" r="96" fill="${INK}"/>
+  <g clip-path="url(#disc-${id})">
+    <circle cx="100" cy="92" r="70" fill="url(#sun-${id})"/>
+    ${stripes}
+    <path d="M0 150 L200 150 L200 200 L0 200Z" fill="${INK}" opacity="0.35"/>
+    <g stroke="${c1}" stroke-width="1.2" opacity="0.5">
+      <line x1="0" y1="160" x2="200" y2="160"/><line x1="0" y1="174" x2="200" y2="174"/><line x1="0" y1="190" x2="200" y2="190"/>
+      <line x1="100" y1="150" x2="100" y2="200"/><line x1="100" y1="150" x2="40" y2="200"/><line x1="100" y1="150" x2="160" y2="200"/><line x1="100" y1="150" x2="-20" y2="200"/><line x1="100" y1="150" x2="220" y2="200"/>
+    </g>
+  </g>`;
+}
+
+function torso(a, id) {
+  const base = { mesh: "#1a1a1a", latex: "#0d0d0d", track: "#3b2bd6", sequins: "#c9c9d6" }[a.top] ?? a.top;
+  let extra = "";
+  if (a.top === "mesh") {
+    extra = `<g clip-path="url(#body-${id})" stroke="#555" stroke-width="1.4">${Array.from({ length: 16 }, (_, i) => `<line x1="${i * 14 - 20}" y1="130" x2="${i * 14 + 40}" y2="210"/><line x1="${i * 14 + 40}" y1="130" x2="${i * 14 - 20}" y2="210"/>`).join("")}</g>`;
+  } else if (a.top === "latex") {
+    extra = `<path d="M62 160 C70 150 82 146 92 150" stroke="#fff" stroke-width="4" fill="none" opacity="0.55" stroke-linecap="round"/><path d="M128 170 C138 162 146 162 152 168" stroke="#fff" stroke-width="3" fill="none" opacity="0.35" stroke-linecap="round"/>`;
+  } else if (a.top === "track") {
+    extra = `<g clip-path="url(#body-${id})"><rect x="34" y="140" width="9" height="70" fill="#fff" transform="rotate(14 38 170)"/><rect x="157" y="140" width="9" height="70" fill="#fff" transform="rotate(-14 162 170)"/><path d="M100 146 L100 210" stroke="${INK}" stroke-width="3"/><rect x="96" y="150" width="8" height="12" rx="2" fill="#ddd" stroke="${INK}" stroke-width="2"/></g>`;
+  } else if (a.top === "sequins") {
+    extra = `<g clip-path="url(#body-${id})">${Array.from({ length: 70 }, (_, i) => { const x = 22 + (i % 14) * 12 + ((Math.floor(i / 14) % 2) * 6); const y = 146 + Math.floor(i / 14) * 11; return `<circle cx="${x}" cy="${y}" r="3.4" fill="${i % 3 ? "#ffffff" : i % 2 ? "#fc048c" : "#00e0ff"}" opacity="0.85"/>`; }).join("")}</g>`;
+  }
+  return `
+  <defs><clipPath id="body-${id}"><path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z"/></clipPath></defs>
+  <path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z" fill="${base}" ${O}/>
+  <path d="M140 146 C166 156 182 176 182 210 L150 210 C150 186 146 164 140 146Z" fill="${INK}" opacity="0.22" clip-path="url(#body-${id})"/>
+  ${extra}`;
+}
+
+function neck(a) {
+  return `<path d="M86 118 L86 146 C92 152 108 152 114 146 L114 118Z" fill="${a.skin}" ${O}/><path d="M86 132 C94 138 106 138 114 132 L114 120 L86 120Z" fill="${INK}" opacity="0.18"/>`;
+}
+
+function head(a) {
+  const s = a.skin;
+  return `
+  <ellipse cx="66" cy="96" rx="7" ry="10" fill="${s}" ${O}/>
+  <ellipse cx="134" cy="96" rx="7" ry="10" fill="${s}" ${O}/>
+  <path d="M66 84 C66 58 82 46 100 46 C118 46 134 58 134 84 L134 100 C134 122 118 134 100 134 C82 134 66 122 66 100Z" fill="${s}" ${O}/>
+  <path d="M122 60 C132 70 134 84 134 100 C134 118 124 130 110 133 C122 120 126 104 124 86 C123 76 122 68 118 58Z" fill="${INK}" opacity="0.16"/>
+  <path d="M100 98 L96 110 L102 111" fill="none" stroke="${shade(s, 0.6)}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+function eyes(a) {
+  switch (a.eyes) {
+    case "visor":
+      return `<path d="M70 84 L130 84 L127 98 C118 102 108 100 100 96 C92 100 82 102 73 98Z" fill="${INK}" ${O}/><path d="M78 87 L92 87" stroke="#00e0ff" stroke-width="3" stroke-linecap="round"/><path d="M108 87 L118 87" stroke="#fc048c" stroke-width="3" stroke-linecap="round"/>`;
+    case "cat":
+      return `<path d="M68 82 C76 76 92 78 98 86 C96 96 80 98 72 94 C68 92 66 86 68 82Z" fill="#fc048c" ${O}/><path d="M132 82 C124 76 108 78 102 86 C104 96 120 98 128 94 C132 92 134 86 132 82Z" fill="#fc048c" ${O}/><path d="M98 86 L102 86" ${O}/><path d="M76 84 L86 82" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>`;
+    case "lashes":
+      return `<path d="M78 90 C82 84 90 84 94 90" fill="none" ${O}/><path d="M106 90 C110 84 118 84 122 90" fill="none" ${O}/><path d="M78 89 L74 85 M82 86 L80 81 M94 89 L98 85" ${Ow(2.5)}/><path d="M106 89 L102 85 M118 86 L120 81 M122 89 L126 85" ${Ow(2.5)}/><path d="M76 80 C82 76 90 76 95 79" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M105 79 C110 76 118 76 124 80" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+    case "closed":
+      return `<path d="M78 90 C82 94 90 94 94 90" fill="none" ${O}/><path d="M106 90 C110 94 118 94 122 90" fill="none" ${O}/><path d="M76 80 L94 82 M106 82 L124 80" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
+    case "tired":
+      return `<circle cx="86" cy="89" r="5" fill="#fff" ${Ow(3)}/><circle cx="114" cy="89" r="5" fill="#fff" ${Ow(3)}/><circle cx="87" cy="90" r="2.2" fill="${INK}"/><circle cx="113" cy="90" r="2.2" fill="${INK}"/><path d="M78 86 L94 86 M106 86 L122 86" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><path d="M79 97 C84 101 90 101 94 98 M106 98 C110 101 116 101 121 97" stroke="#6a1b9a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.7"/><path d="M80 94 L76 104 M120 94 L124 102" stroke="${INK}" stroke-width="2" opacity="0.6" stroke-linecap="round"/>`;
+    default:
+      return `<circle cx="86" cy="89" r="4" fill="${INK}"/><circle cx="114" cy="89" r="4" fill="${INK}"/><circle cx="87.4" cy="87.6" r="1.3" fill="#fff"/><circle cx="115.4" cy="87.6" r="1.3" fill="#fff"/><path d="M78 80 C82 77 90 77 94 79 M106 79 C110 77 118 77 122 80" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  }
+}
+
+function mouth(a) {
+  switch (a.mouth) {
+    case "grin": return `<path d="M86 116 C92 124 108 124 114 116 Z" fill="#fff" ${Ow(3)}/>`;
+    case "kiss": return `<path d="M92 117 C95 112 99 114 100 115 C101 114 105 112 108 117 C105 122 95 122 92 117Z" fill="#fc048c" ${Ow(3)}/>`;
+    case "smirk": return `<path d="M90 118 C98 121 106 119 112 113" fill="none" ${O}/>`;
+    case "open": return `<ellipse cx="100" cy="118" rx="7" ry="6" fill="#5a1430" ${Ow(3)}/>`;
+    case "wobble": return `<path d="M88 119 C92 116 96 121 100 118 C104 115 108 120 112 117" fill="none" ${Ow(3)}/>`;
+    default: return `<path d="M90 118 L110 118" ${O}/>`;
+  }
+}
+
+function hairBack(a) {
+  const c = a.hairColor;
+  if (a.hair === "bob") return `<path d="M58 92 C54 54 76 38 100 38 C124 38 146 54 142 92 L146 126 C130 132 120 128 116 120 L84 120 C80 128 70 132 54 126Z" fill="${c}" ${O}/>`;
+  if (a.hair === "big") return `<path d="M100 18 C150 14 174 52 166 96 C162 120 150 132 136 128 L64 128 C50 132 38 120 34 96 C26 52 50 14 100 18Z" fill="${c}" ${O}/><path d="M60 40 C70 30 84 26 96 28" stroke="#fff" stroke-width="4" fill="none" opacity="0.6" stroke-linecap="round"/>`;
+  if (a.hair === "mullet") return `<path d="M66 92 L60 132 C72 134 80 128 84 120 L116 120 C120 128 128 134 140 132 L134 92Z" fill="${c}" ${O}/>`;
+  if (a.hair === "bun") return `<circle cx="100" cy="34" r="16" fill="${c}" ${O}/>`;
+  return "";
+}
+
+function hairFront(a) {
+  const c = a.hairColor;
+  switch (a.hair) {
+    case "buzz": return `<path d="M66 84 C64 58 80 44 100 44 C120 44 136 58 134 84 C126 70 112 64 100 64 C88 64 74 70 66 84Z" fill="${c}" ${O}/><path d="M74 66 L78 62 M86 58 L90 55 M110 56 L114 58 M122 62 L126 66" stroke="#555" stroke-width="2" stroke-linecap="round"/>`;
+    case "bob": return `<path d="M64 88 C62 56 80 42 100 42 C120 42 138 56 136 88 C126 80 120 66 116 60 C104 72 84 76 64 88Z" fill="${c}" ${O}/>`;
+    case "mullet": return `<path d="M64 84 C62 54 80 40 100 40 C120 40 138 54 136 84 C130 74 128 62 122 58 C116 66 106 62 100 56 C94 64 82 66 76 60 C70 66 68 76 64 84Z" fill="${c}" ${O}/>`;
+    case "bun": return `<path d="M66 82 C64 56 80 44 100 44 C120 44 136 56 134 82 C122 66 112 60 100 60 C88 60 78 66 66 82Z" fill="${c}" ${O}/><path d="M80 52 C88 48 96 47 104 48" stroke="#555" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    case "twists": return Array.from({ length: 9 }, (_, i) => { const x = 66 + i * 8.5; const h = 16 + ((i * 7) % 9); return `<rect x="${x - 4}" y="${50 - h + Math.abs(4 - i) * 2}" width="9" height="${h + 14}" rx="4.5" fill="${c}" ${Ow(3)}/>`; }).join("");
+    case "big": return `<path d="M64 86 C60 52 84 38 104 40 C124 42 140 58 136 86 C126 70 108 60 96 56 C86 66 74 74 64 86Z" fill="${c}" ${O}/>`;
+    case "messy": return `<path d="M64 86 C58 70 62 56 70 50 L68 40 L80 46 L84 34 L94 44 L102 32 L108 44 L120 36 L120 48 L132 46 L130 58 C138 66 138 76 136 86 C128 74 120 66 110 64 L104 72 L96 62 L86 72 L82 62 C74 68 68 76 64 86Z" fill="${c}" ${O}/>`;
+    default: return "";
+  }
+}
+
+function hat(a) {
+  if (a.hat !== "bucket") return "";
+  return `<path d="M70 70 C70 48 84 38 100 38 C116 38 130 48 130 70Z" fill="#f2f2f2" ${O}/><path d="M54 76 C70 64 130 64 146 76 C150 82 144 86 136 84 C118 78 82 78 64 84 C56 86 50 82 54 76Z" fill="#f2f2f2" ${O}/><path d="M74 60 L126 60" stroke="#fc048c" stroke-width="5"/>`;
+}
+
+function accessories(a) {
+  let out = "";
+  for (const x of a.acc) {
+    if (x === "harness") out += `<path d="M58 150 L100 186 L142 150 M100 186 L100 212" stroke="#2b2b2b" stroke-width="9" fill="none"/><path d="M58 150 L100 186 L142 150 M100 186 L100 212" stroke="#555" stroke-width="2" fill="none"/><circle cx="100" cy="186" r="9" fill="none" stroke="#d9d9d9" stroke-width="4"/>`;
+    if (x === "chains") out += `<path d="M78 146 C84 170 116 170 122 146" fill="none" stroke="#e6c24a" stroke-width="4" stroke-dasharray="5 3"/><path d="M72 146 C78 184 122 184 128 146" fill="none" stroke="#d9d9d9" stroke-width="4" stroke-dasharray="6 3"/><circle cx="100" cy="176" r="5" fill="#e6c24a" ${Ow(2)}/>`;
+    if (x === "fur") out += Array.from({ length: 14 }, (_, i) => { const t = i / 13; const xx = 30 + t * 140; const yy = 160 - Math.sin(t * Math.PI) * 18; return `<circle cx="${xx}" cy="${yy + 14}" r="17" fill="#ff9ad5" ${Ow(3)}/>`; }).join("") + `<path d="M60 170 C70 166 78 168 84 174 M116 172 C124 166 134 166 142 170" stroke="#fff" stroke-width="3" fill="none" opacity="0.6" stroke-linecap="round"/>`;
+    if (x === "glitter") out += `<g fill="#00e0ff"><path d="M72 104 l2 -5 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2z"/><path d="M126 102 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5z"/></g><g fill="#fff"><circle cx="80" cy="108" r="1.6"/><circle cx="120" cy="110" r="1.6"/></g>`;
+    if (x === "choker") out += `<path d="M86 132 C94 138 106 138 114 132" stroke="${INK}" stroke-width="7" fill="none"/><circle cx="100" cy="139" r="5" fill="none" stroke="#d9d9d9" stroke-width="3"/>`;
+    if (x === "whistle") out += `<path d="M84 146 C88 164 96 172 104 176" stroke="#fc048c" stroke-width="3" fill="none"/><rect x="100" y="172" width="20" height="11" rx="5" fill="#ffd84a" ${Ow(3)}/><circle cx="117" cy="177" r="2.5" fill="${INK}"/>`;
+    if (x === "headphones") out += `<path d="M62 92 C58 50 142 50 138 92" fill="none" stroke="${INK}" stroke-width="9"/><path d="M62 92 C58 50 142 50 138 92" fill="none" stroke="#3a3a3a" stroke-width="3"/><rect x="50" y="84" width="20" height="28" rx="8" fill="#2a2a2a" ${O}/><rect x="130" y="84" width="20" height="28" rx="8" fill="#2a2a2a" ${O}/><rect x="54" y="90" width="5" height="16" rx="2" fill="#fc048c"/><rect x="141" y="90" width="5" height="16" rx="2" fill="#fc048c"/>`;
+    if (x === "sweat") out += `<g fill="#9be8ff" ${Ow(2.5)}><path d="M74 66 C71 72 70 76 74 78 C78 76 77 72 74 66Z"/><path d="M130 72 C127 78 126 82 130 84 C134 82 133 78 130 72Z"/></g>`;
+    if (x === "earrings") out += `<circle cx="64" cy="112" r="6" fill="none" stroke="#ffd84a" stroke-width="3.5"/><circle cx="136" cy="112" r="6" fill="none" stroke="#ffd84a" stroke-width="3.5"/>`;
+    if (x === "bottle") out += `<g transform="rotate(-18 150 170)"><rect x="140" y="146" width="20" height="44" rx="6" fill="#f2b632" ${Ow(3)}/><rect x="145" y="134" width="10" height="14" rx="2" fill="#f2b632" ${Ow(3)}/><rect x="140" y="160" width="20" height="14" fill="#1a3a8a"/><path d="M145 152 L145 184" stroke="#fff" stroke-width="2.5" opacity="0.6"/></g>`;
+  }
+  return out;
+}
+
+export function avatarSvg(a) {
+  const id = a.id;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="${a.name}">
+  ${background(a, id)}
+  <g clip-path="url(#disc-${id})">
+    ${hairBack(a)}
+    ${torso(a, id)}
+    ${neck(a)}
+    ${head(a)}
+    ${eyes(a)}
+    ${mouth(a)}
+    ${hairFront(a)}
+    ${hat(a)}
+    ${accessories(a)}
+  </g>
+  <circle cx="100" cy="100" r="96" fill="none" stroke="${a.bg[0]}" stroke-width="4"/>
+</svg>
+`;
+}
+
+const outDir = new URL("../public/img/avatars/", import.meta.url);
+fs.mkdirSync(outDir, { recursive: true });
+for (const a of AVATARS) fs.writeFileSync(new URL(`${a.id}.svg`, outDir), avatarSvg(a));
+fs.writeFileSync(new URL("../src/avatars.ts", import.meta.url),
+  "// Generated by scripts/avatars.mjs. Character-select roster.\nexport const AVATARS = " +
+  JSON.stringify(AVATARS.map(({ id, name, tag }) => ({ id, name, tag })), null, 2) + ";\nexport const AVATAR_IDS = new Set(AVATARS.map((a) => a.id));\n");
+console.log("wrote", AVATARS.length, "avatars");

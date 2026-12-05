@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Harness Hans">
+  
+  <defs>
+    <linearGradient id="sun-harness-hans" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fc048c"/><stop offset="1" stop-color="#6a1b9a"/></linearGradient>
+    <clipPath id="disc-harness-hans"><circle cx="100" cy="100" r="96"/></clipPath>
+  </defs>
+  <circle cx="100" cy="100" r="96" fill="#121212"/>
+  <g clip-path="url(#disc-harness-hans)">
+    <circle cx="100" cy="92" r="70" fill="url(#sun-harness-hans)"/>
+    <rect x="0" y="128" width="200" height="3" fill="#121212" opacity="0.55"/><rect x="0" y="140" width="200" height="4" fill="#121212" opacity="0.55"/><rect x="0" y="150" width="200" height="5" fill="#121212" opacity="0.55"/><rect x="0" y="158" width="200" height="6" fill="#121212" opacity="0.55"/><rect x="0" y="165" width="200" height="7" fill="#121212" opacity="0.55"/>
+    <path d="M0 150 L200 150 L200 200 L0 200Z" fill="#121212" opacity="0.35"/>
+    <g stroke="#fc048c" stroke-width="1.2" opacity="0.5">
+      <line x1="0" y1="160" x2="200" y2="160"/><line x1="0" y1="174" x2="200" y2="174"/><line x1="0" y1="190" x2="200" y2="190"/>
+      <line x1="100" y1="150" x2="100" y2="200"/><line x1="100" y1="150" x2="40" y2="200"/><line x1="100" y1="150" x2="160" y2="200"/><line x1="100" y1="150" x2="-20" y2="200"/><line x1="100" y1="150" x2="220" y2="200"/>
+    </g>
+  </g>
+  <g clip-path="url(#disc-harness-hans)">
+    
+    
+  <defs><clipPath id="body-harness-hans"><path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z"/></clipPath></defs>
+  <path d="M18 210 C18 165 52 140 100 140 C148 140 182 165 182 210Z" fill="#1c1c1c" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M140 146 C166 156 182 176 182 210 L150 210 C150 186 146 164 140 146Z" fill="#121212" opacity="0.22" clip-path="url(#body-harness-hans)"/>
+  
+    <path d="M86 118 L86 146 C92 152 108 152 114 146 L114 118Z" fill="#f0c4a4" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M86 132 C94 138 106 138 114 132 L114 120 L86 120Z" fill="#121212" opacity="0.18"/>
+    
+  <ellipse cx="66" cy="96" rx="7" ry="10" fill="#f0c4a4" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="134" cy="96" rx="7" ry="10" fill="#f0c4a4" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M66 84 C66 58 82 46 100 46 C118 46 134 58 134 84 L134 100 C134 122 118 134 100 134 C82 134 66 122 66 100Z" fill="#f0c4a4" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M122 60 C132 70 134 84 134 100 C134 118 124 130 110 133 C122 120 126 104 124 86 C123 76 122 68 118 58Z" fill="#121212" opacity="0.16"/>
+  <path d="M100 98 L96 110 L102 111" fill="none" stroke="#907662" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M70 84 L130 84 L127 98 C118 102 108 100 100 96 C92 100 82 102 73 98Z" fill="#121212" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M78 87 L92 87" stroke="#00e0ff" stroke-width="3" stroke-linecap="round"/><path d="M108 87 L118 87" stroke="#fc048c" stroke-width="3" stroke-linecap="round"/>
+    <path d="M90 118 L110 118" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M66 84 C64 58 80 44 100 44 C120 44 136 58 134 84 C126 70 112 64 100 64 C88 64 74 70 66 84Z" fill="#2a2a2a" stroke="#121212" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M74 66 L78 62 M86 58 L90 55 M110 56 L114 58 M122 62 L126 66" stroke="#555" stroke-width="2" stroke-linecap="round"/>
+    
+    <path d="M58 150 L100 186 L142 150 M100 186 L100 212" stroke="#2b2b2b" stroke-width="9" fill="none"/><path d="M58 150 L100 186 L142 150 M100 186 L100 212" stroke="#555" stroke-width="2" fill="none"/><circle cx="100" cy="186" r="9" fill="none" stroke="#d9d9d9" stroke-width="4"/>
+  </g>
+  <circle cx="100" cy="100" r="96" fill="none" stroke="#fc048c" stroke-width="4"/>
+</svg>

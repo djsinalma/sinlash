@@ -10,6 +10,7 @@ import type { GameContent } from "./content";
 import { MODES, ROUND_TYPES, rid, shuffle, type Match } from "./modes";
 import type { Settings } from "./seed";
 import type { Env } from "./worker";
+import { AVATARS, AVATAR_IDS } from "./avatars";
 
 type Phase = "lobby" | "intro" | "writing" | "voting" | "reveal" | "results" | "final";
 
@@ -21,6 +22,7 @@ interface Player {
   connected: boolean;
   joinedAt: number;
   color: number;
+  avatar: string;
 }
 
 interface Entry {
@@ -158,6 +160,16 @@ export class Room extends DurableObject<Env> {
       case "start":
         if (!isHost) return this.sendError(ws, "not_host", "Only the host can start.");
         return this.startGame(ws, Array.isArray(msg.categoryIds) ? msg.categoryIds.map(Number).filter(Boolean) : []);
+      case "avatar":
+        if (!AVATAR_IDS.has(msg.id)) return;
+        s.players[pid].avatar = msg.id;
+        await this.save(); this.broadcast();
+        return;
+      case "decks":
+        if (!isHost || (s.phase !== "lobby" && s.phase !== "final")) return;
+        s.categoryIds = Array.isArray(msg.ids) ? [...new Set(msg.ids.map(Number).filter(Boolean))].slice(0, 50) as number[] : [];
+        await this.save(); this.broadcast();
+        return;
       case "submit":
         return this.onSubmit(ws, pid, String(msg.mid ?? ""), msg.text);
       case "vote":
@@ -235,7 +247,10 @@ export class Room extends DurableObject<Env> {
       const used = new Set(Object.values(s.players).map((p) => p.color));
       let color = 0;
       while (used.has(color) && color < PLAYER_COLORS - 1) color++;
-      player = { id: rid(10), name, token: rid(24), score: 0, connected: true, joinedAt: Date.now(), color };
+      const takenAv = new Set(Object.values(s.players).map((p) => p.avatar));
+      const freeAv = AVATARS.map((a) => a.id).filter((a) => !takenAv.has(a));
+      const avatar = shuffle(freeAv.length ? freeAv : AVATARS.map((a) => a.id))[0];
+      player = { id: rid(10), name, token: rid(24), score: 0, connected: true, joinedAt: Date.now(), color, avatar };
       s.players[player.id] = player;
     }
     if (!s.hostId || !s.players[s.hostId] || !s.players[s.hostId].connected) s.hostId = player.id;
@@ -480,7 +495,7 @@ export class Room extends DurableObject<Env> {
     const players = Object.values(s.players)
       .sort((a, b) => a.joinedAt - b.joinedAt)
       .map((p) => ({
-        id: p.id, name: p.name, score: p.score, connected: p.connected, color: p.color,
+        id: p.id, name: p.name, score: p.score, connected: p.connected, color: p.color, avatar: p.avatar,
         playing: !!r?.participants.includes(p.id),
         author: !!cur?.authors.includes(p.id),
         done: done(p.id),
@@ -502,6 +517,7 @@ export class Room extends DurableObject<Env> {
       maxAnswerLength: s.settings?.game.maxAnswerLength ?? 140,
       promptsPerPlayer: s.settings?.game.promptsPerPlayer ?? 3,
       scoring: s.settings?.scoring ?? null,
+      categoryIds: s.categoryIds,
     };
 
     if (r && rt) {
