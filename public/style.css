@@ -240,7 +240,7 @@ select.input option { background: #1b1b1b; color: var(--text); }
 .pack--cyan { --c1: #00e0ff; --c2: #8a2be2; }
 .pack--acid { --c1: #c6ff3d; --c2: #0f8f6a; }
 .pack__body { position: absolute; inset: 12px 8px; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: center; gap: 4px; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 6px; padding: 8px 6px; background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.28), transparent 60%), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 6px); }
-.pack__logo { width: 88%; filter: drop-shadow(0 1px 0 #000) brightness(10) saturate(0); opacity: 0.95; }
+.pack__logo { width: 88%; filter: brightness(0) invert(1) drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.5)); }
 .pack__art { width: 76%; align-self: center; filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.45)); }
 .pack__art svg { width: 100%; display: block; }
 .pack__name { font-family: var(--display); font-size: 14px; line-height: 1.05; color: #fff; text-align: center; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); text-transform: lowercase; }
