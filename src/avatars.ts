@@ -67,6 +67,30 @@ export const AVATARS = [
     "crown": "king"
   },
   {
+    "id": "promiscuous-phil",
+    "name": "Promiscuous Phil",
+    "tag": "Shirt off by the second drop",
+    "crown": "king"
+  },
+  {
+    "id": "acrobatic-anna",
+    "name": "Acrobatic Anna",
+    "tag": "Best moves, right behind the decks",
+    "crown": "queen"
+  },
+  {
+    "id": "vesper",
+    "name": "Vesper",
+    "tag": "Only comes out after dark",
+    "crown": "queen"
+  },
+  {
+    "id": "ursa",
+    "name": "Ursa",
+    "tag": "Free hugs, all night long",
+    "crown": "queen"
+  },
+  {
     "id": "rambling-rosalie",
     "name": "Rambling Rosalie",
     "tag": "Long story short... it's not short",

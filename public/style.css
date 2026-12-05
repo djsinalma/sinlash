@@ -264,7 +264,7 @@ select.input option { background: #1b1b1b; color: var(--text); }
 
 /* ---- lobby table ---------------------------------------------------------------- */
 .tablescene { position: relative; border-radius: 12px; overflow: hidden; padding: 14px 8px 12px; display: grid; gap: 0;
-  background: linear-gradient(rgba(18, 10, 22, 0.55), rgba(18, 10, 22, 0.75)), url("/img/home-scene.svg?v=2026-12-05.5") 50% 78% / 260% auto no-repeat, #24121f; }
+  background: linear-gradient(rgba(18, 10, 22, 0.55), rgba(18, 10, 22, 0.75)), url("/img/home-scene.svg?v=2026-12-05.6") 50% 78% / 260% auto no-repeat, #24121f; }
 .tablescene__row { display: flex; justify-content: center; gap: 4px; position: relative; }
 .tablescene__row--back { z-index: 1; margin-bottom: -22px; }
 .tablescene__row--front { z-index: 3; margin-top: -16px; }

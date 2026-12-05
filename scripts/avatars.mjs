@@ -19,11 +19,15 @@ export const AVATARS = [
   { id: "poly-pascal", name: "Poly Pascal", tag: "Brought his partner, her partner and their partner", skin: "#b07850", hair: "twists", hairColor: "#1e1410", eyes: "round", top: "poly", acc: ["infinity", "earrings"], mouth: "grin", bg: ["#2a5bd7", "#d7263d"] },
   { id: "horny-hannah", name: "Horny Hannah", tag: "Already flirting with the bouncer", skin: "#f3c7a8", hair: "big", hairColor: "#b5122e", eyes: "lashes", top: "#d7263d", acc: ["horns", "earrings"], mouth: "kiss", bg: ["#ff4d6d", "#6a0d2b"] },
   { id: "sidequest-simon", name: "Sidequest Simon", tag: "Went for a lighter, came back with a band", skin: "#e6b08a", hair: "mullet", hairColor: "#2b2b2b", hat: "cap", eyes: "round", top: "#ff9a3c", acc: ["straps", "quest"], mouth: "open", bg: ["#ffd84a", "#3dffa2"] },
+  { id: "promiscuous-phil", name: "Promiscuous Phil", tag: "Shirt off by the second drop", skin: "#e0a77f", hair: "slick", hairColor: "#2b1a12", eyes: "wink", top: "openshirt", acc: ["goldchain", "sweat"], mouth: "smirk", bg: ["#fc048c", "#ff9a3c"] },
+  { id: "acrobatic-anna", name: "Acrobatic Anna", tag: "Best moves, right behind the decks", skin: "#c99272", hair: "ponytail", hairColor: "#1b1b1b", eyes: "round", top: "crop", acc: ["headband", "sparkles"], mouth: "grin", bg: ["#3dffa2", "#9b6bff"] },
+  { id: "vesper", name: "Vesper", tag: "Only comes out after dark", species: "bat", skin: "#7a5c9e", hair: "none", hairColor: "#7a5c9e", eyes: "shades", top: "wings", acc: ["fangs"], mouth: "none", bg: ["#00e0ff", "#3b0a45"] },
+  { id: "ursa", name: "Ursa", tag: "Free hugs, all night long", species: "bear", skin: "#a8703e", hair: "none", hairColor: "#a8703e", eyes: "round", top: "#ff9ad5", acc: ["bow", "patch"], mouth: "grin", bg: ["#ffd84a", "#ff9ad5"] },
   { id: "rambling-rosalie", name: "Rambling Rosalie", tag: "Long story short... it's not short", skin: "#e9b38f", hair: "bob", hairColor: "#9b6bff", eyes: "round", top: "sequins", acc: ["bubbles", "earrings"], mouth: "talk", bg: ["#9b6bff", "#00e0ff"] },
 ];
 
 // King or Queen title when this avatar leads the game.
-const KINGS = new Set(["sin-alma", "tracksuit-tobi", "afterhours-andy", "wodka-willy", "poly-pascal", "sidequest-simon"]);
+const KINGS = new Set(["sin-alma", "tracksuit-tobi", "afterhours-andy", "wodka-willy", "poly-pascal", "sidequest-simon", "promiscuous-phil"]);
 
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
@@ -52,7 +56,7 @@ function background(a, id) {
 }
 
 function torso(a, id) {
-  const base = { poly: "#2a5bd7", mesh: "#1a1a1a", latex: "#0d0d0d", track: "#3b2bd6", sequins: "#c9c9d6" }[a.top] ?? a.top;
+  const base = { openshirt: "#1a1a1a", crop: "#3dffa2", wings: "#2a1f38", poly: "#2a5bd7", mesh: "#1a1a1a", latex: "#0d0d0d", track: "#3b2bd6", sequins: "#c9c9d6" }[a.top] ?? a.top;
   let extra = "";
   if (a.top === "mesh") {
     extra = `<g clip-path="url(#body-${id})" stroke="#555" stroke-width="1.4">${Array.from({ length: 16 }, (_, i) => `<line x1="${i * 14 - 20}" y1="130" x2="${i * 14 + 40}" y2="210"/><line x1="${i * 14 + 40}" y1="130" x2="${i * 14 - 20}" y2="210"/>`).join("")}</g>`;
@@ -60,6 +64,12 @@ function torso(a, id) {
     extra = `<path d="M62 160 C70 150 82 146 92 150" stroke="#fff" stroke-width="4" fill="none" opacity="0.55" stroke-linecap="round"/><path d="M128 170 C138 162 146 162 152 168" stroke="#fff" stroke-width="3" fill="none" opacity="0.35" stroke-linecap="round"/>`;
   } else if (a.top === "track") {
     extra = `<g clip-path="url(#body-${id})"><rect x="34" y="140" width="9" height="70" fill="#fff" transform="rotate(14 38 170)"/><rect x="157" y="140" width="9" height="70" fill="#fff" transform="rotate(-14 162 170)"/><path d="M100 146 L100 210" stroke="${INK}" stroke-width="3"/><rect x="96" y="150" width="8" height="12" rx="2" fill="#ddd" stroke="${INK}" stroke-width="2"/></g>`;
+  } else if (a.top === "openshirt") {
+    extra = `<g clip-path="url(#body-${id})"><path d="M80 140 L100 210 L120 140Z" fill="${a.skin}"/><path d="M90 160 C96 166 104 166 110 160" stroke="${shade(a.skin, 0.75)}" stroke-width="2" fill="none"/><path d="M80 140 L100 210 M120 140 L100 210" stroke="${INK}" stroke-width="3"/>${[0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${30 + i * 12}" cy="${158 + (i % 2) * 18}" r="5" fill="#ffd84a"/><circle cx="${118 + i * 12}" cy="${166 + (i % 2) * 16}" r="5" fill="#00e0ff"/>`).join("")}</g>`;
+  } else if (a.top === "crop") {
+    extra = `<g clip-path="url(#body-${id})"><rect x="0" y="182" width="200" height="30" fill="${a.skin}"/><path d="M0 182 L200 182" stroke="${INK}" stroke-width="3"/><path d="M0 160 L200 160" stroke="#fff" stroke-width="5" opacity="0.8"/><path d="M0 170 L200 170" stroke="#fc048c" stroke-width="5"/></g>`;
+  } else if (a.top === "wings") {
+    extra = `<path d="M18 210 C10 170 4 150 14 128 C24 140 34 140 40 132 C46 146 58 148 70 142 L100 150 L130 142 C142 148 154 146 160 132 C166 140 176 140 186 128 C196 150 190 170 182 210Z" fill="#1e1530" ${O}/><path d="M40 132 L56 192 M70 142 L78 200 M160 132 L144 192 M130 142 L122 200" stroke="#fc048c" stroke-width="2.5"/><path d="M70 150 C80 144 120 144 130 150 L132 210 L68 210Z" fill="${a.skin}" ${O}/>`;
   } else if (a.top === "poly") {
     extra = `<g clip-path="url(#body-${id})"><rect x="0" y="140" width="200" height="24" fill="#2a5bd7"/><rect x="0" y="164" width="200" height="22" fill="#d7263d"/><rect x="0" y="186" width="200" height="24" fill="#141414"/></g>`;
   } else if (a.top === "sequins") {
@@ -78,6 +88,19 @@ function neck(a) {
 
 function head(a) {
   const s = a.skin;
+  if (a.species === "bear") return `
+  <circle cx="68" cy="56" r="17" fill="${s}" ${O}/><circle cx="132" cy="56" r="17" fill="${s}" ${O}/>
+  <circle cx="68" cy="56" r="8" fill="#f2c79a"/><circle cx="132" cy="56" r="8" fill="#f2c79a"/>
+  <path d="M64 88 C64 60 80 46 100 46 C120 46 136 60 136 88 L136 100 C136 122 120 136 100 136 C80 136 64 122 64 100Z" fill="${s}" ${O}/>
+  <ellipse cx="100" cy="112" rx="22" ry="17" fill="#f2c79a" ${Ow(3)}/>
+  <path d="M93 103 C93 98 107 98 107 103 C107 108 100 111 100 111 C100 111 93 108 93 103Z" fill="${INK}"/>
+  <path d="M122 60 C132 70 136 84 136 100 C136 118 126 130 112 134 C124 120 128 104 126 86 C125 76 124 68 120 58Z" fill="${INK}" opacity="0.14"/>`;
+  if (a.species === "bat") return `
+  <path d="M70 76 L56 20 L94 52Z" fill="${s}" ${O}/><path d="M130 76 L144 20 L106 52Z" fill="${s}" ${O}/>
+  <path d="M70 66 L62 34 L86 54Z M130 66 L138 34 L114 54Z" fill="#fc048c" opacity="0.7"/>
+  <path d="M66 86 C66 60 82 48 100 48 C118 48 134 60 134 86 L134 100 C134 122 118 134 100 134 C82 134 66 122 66 100Z" fill="${s}" ${O}/>
+  <path d="M84 50 L100 64 L116 50" fill="none" stroke="${shade(s, 0.7)}" stroke-width="3" stroke-linecap="round"/>
+  <path d="M96 104 C98 108 102 108 104 104" stroke="${INK}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
   return `
   <ellipse cx="66" cy="96" rx="7" ry="10" fill="${s}" ${O}/>
   <ellipse cx="134" cy="96" rx="7" ry="10" fill="${s}" ${O}/>
@@ -98,6 +121,10 @@ function eyes(a) {
       return `<path d="M78 90 C82 94 90 94 94 90" fill="none" ${O}/><path d="M106 90 C110 94 118 94 122 90" fill="none" ${O}/><path d="M76 80 L94 82 M106 82 L124 80" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
     case "tired":
       return `<circle cx="86" cy="89" r="5" fill="#fff" ${Ow(3)}/><circle cx="114" cy="89" r="5" fill="#fff" ${Ow(3)}/><circle cx="87" cy="90" r="2.2" fill="${INK}"/><circle cx="113" cy="90" r="2.2" fill="${INK}"/><path d="M78 86 L94 86 M106 86 L122 86" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><path d="M79 97 C84 101 90 101 94 98 M106 98 C110 101 116 101 121 97" stroke="#6a1b9a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.7"/><path d="M80 94 L76 104 M120 94 L124 102" stroke="${INK}" stroke-width="2" opacity="0.6" stroke-linecap="round"/>`;
+    case "wink":
+      return `<path d="M79 90 C83 94 89 94 93 90" fill="none" ${O}/><circle cx="114" cy="89" r="4" fill="${INK}"/><circle cx="115.4" cy="87.6" r="1.3" fill="#fff"/><path d="M78 80 C82 78 90 79 94 82 M106 78 C110 75 118 75 122 78" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    case "shades":
+      return `<path d="M68 82 L132 82 L130 90 C126 100 110 100 104 90 L96 90 C90 100 74 100 70 90Z" fill="${INK}" ${Ow(3)}/><path d="M76 86 L88 86 M110 86 L122 86" stroke="#9b6bff" stroke-width="3" stroke-linecap="round"/>`;
     case "smile":
       return `<path d="M79 91 C82 85 90 85 93 91" fill="none" ${O}/><path d="M107 91 C110 85 118 85 121 91" fill="none" ${O}/><circle cx="86" cy="88.5" r="2.6" fill="#4a2a14"/><circle cx="114" cy="88.5" r="2.6" fill="#4a2a14"/><path d="M76 79 C82 75 90 75 95 78 M105 78 C110 75 118 75 124 79" stroke="#6a3c1c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M74 94 L70 96 M126 94 L130 96" stroke="${INK}" stroke-width="2" stroke-linecap="round" opacity="0.6"/>`;
     case "dizzy":
@@ -109,6 +136,7 @@ function eyes(a) {
 
 function mouth(a) {
   switch (a.mouth) {
+    case "none": return "";
     case "grin": return `<path d="M86 116 C92 124 108 124 114 116 Z" fill="#fff" ${Ow(3)}/>`;
     case "bigsmile": return `<path d="M82 112 C88 128 112 128 118 112 C106 116 94 116 82 112Z" fill="#fff" ${Ow(3)}/><path d="M86 114 C96 116 104 116 114 114" stroke="#c7c7c7" stroke-width="1.5" fill="none"/>`;
     case "talk": return `<path d="M88 113 C92 128 108 128 112 113 C104 116 96 116 88 113Z" fill="#5a1430" ${Ow(3)}/><path d="M93 121 C97 118 103 118 107 121" fill="#ff6b8b"/>`;
@@ -139,6 +167,8 @@ function hairFront(a) {
     case "twists": return Array.from({ length: 9 }, (_, i) => { const x = 66 + i * 8.5; const h = 16 + ((i * 7) % 9); return `<rect x="${x - 4}" y="${50 - h + Math.abs(4 - i) * 2}" width="9" height="${h + 14}" rx="4.5" fill="${c}" ${Ow(3)}/>`; }).join("");
     case "big": return `<path d="M64 86 C60 52 84 38 104 40 C124 42 140 58 136 86 C126 70 108 60 96 56 C86 66 74 74 64 86Z" fill="${c}" ${O}/>`;
     case "quiff": return `<path d="M66 84 C62 60 74 42 96 38 C104 30 122 30 130 40 C122 40 116 44 114 48 C128 52 136 66 134 84 C128 72 118 62 104 60 C90 60 76 68 66 84Z" fill="${c}" ${O}/><path d="M100 40 C108 36 118 36 124 40" stroke="#555" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    case "slick": return `<path d="M66 84 C62 56 80 42 102 42 C120 42 136 54 134 84 C130 70 122 60 108 58 C96 60 80 66 66 84Z" fill="${c}" ${O}/><path d="M86 52 C98 46 114 48 124 56" stroke="#7a5a4a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M110 60 C104 66 104 72 108 78" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    case "ponytail": return `<path d="M66 84 C64 56 80 44 100 44 C120 44 136 56 134 84 C124 68 112 62 100 62 C88 62 76 68 66 84Z" fill="${c}" ${O}/><path d="M118 46 C140 30 162 40 160 64 C158 80 150 92 156 106 C140 98 138 80 142 66 C144 56 134 50 126 54Z" fill="${c}" ${O}/>`;
     case "curly": return `<path d="M64 88 C56 74 60 58 70 52 C68 42 80 36 88 40 C92 32 106 30 112 38 C120 34 132 40 132 50 C142 56 142 72 136 88 C132 78 126 70 120 66 C116 72 108 72 104 66 C98 72 88 72 84 66 C78 70 70 78 64 88Z" fill="${c}" ${O}/><g fill="none" stroke="${shade(c, 0.6)}" stroke-width="2.5" stroke-linecap="round"><path d="M76 54 C80 50 86 52 86 56"/><path d="M96 44 C100 40 106 42 106 46"/><path d="M116 50 C120 48 124 50 124 54"/><path d="M70 66 C72 62 76 62 78 64"/></g><path d="M66 86 C64 94 66 100 68 104" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M134 86 C136 94 134 100 132 104" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
     case "braids": return `<path d="M64 86 C62 56 80 42 100 42 C120 42 138 56 136 86 C126 70 114 62 100 62 C86 62 74 70 64 86Z" fill="${c}" ${O}/><path d="M100 44 L100 62" stroke="${shade(c, 0.7)}" stroke-width="2.5"/>${[0,1,2,3].map((i) => `<ellipse cx="62" cy="${100 + i * 13}" rx="7" ry="8" fill="${c}" ${Ow(3)}/><ellipse cx="138" cy="${100 + i * 13}" rx="7" ry="8" fill="${c}" ${Ow(3)}/>`).join("")}<rect x="56" y="148" width="12" height="5" rx="2" fill="#fc048c"/><rect x="132" y="148" width="12" height="5" rx="2" fill="#fc048c"/>`;
     case "messy": return `<path d="M64 86 C58 70 62 56 70 50 L68 40 L80 46 L84 34 L94 44 L102 32 L108 44 L120 36 L120 48 L132 46 L130 58 C138 66 138 76 136 86 C128 74 120 66 110 64 L104 72 L96 62 L86 72 L82 62 C74 68 68 76 64 86Z" fill="${c}" ${O}/>`;
@@ -179,6 +209,12 @@ function accessories(a) {
     if (x === "straps") out += `<path d="M66 150 L74 212 M134 150 L126 212" stroke="#2b2b2b" stroke-width="9"/><path d="M66 150 L74 212 M134 150 L126 212" stroke="#555" stroke-width="2"/><rect x="66" y="180" width="12" height="8" rx="2" fill="#ffd84a" ${Ow(2)}/><rect x="122" y="180" width="12" height="8" rx="2" fill="#ffd84a" ${Ow(2)}/>`;
     if (x === "quest") out += `<g transform="translate(146 34)"><path d="M0 -20 L10 -10 L0 0 L-10 -10Z" fill="#ffd84a" ${Ow(3)} transform="translate(0 6) scale(1.3)"/><path d="M0 -12 L0 -2" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><circle cx="0" cy="4" r="1.8" fill="${INK}"/></g>`;
     if (x === "bubbles") out += `<g transform="translate(142 42) scale(0.8)"><path d="M-22 -14 L22 -14 C28 -14 30 -12 30 -6 L30 6 C30 12 28 14 22 14 L-6 14 L-14 22 L-12 14 L-22 14 C-28 14 -30 12 -30 6 L-30 -6 C-30 -12 -28 -14 -22 -14Z" fill="#fff" ${Ow(3)}/><circle cx="-12" cy="0" r="3.2" fill="${INK}"/><circle cx="0" cy="0" r="3.2" fill="${INK}"/><circle cx="12" cy="0" r="3.2" fill="${INK}"/></g><g transform="translate(56 46) scale(0.5)"><path d="M-22 -14 L22 -14 C28 -14 30 -12 30 -6 L30 6 C30 12 28 14 22 14 L12 14 L18 22 L2 14 L-22 14 C-28 14 -30 12 -30 6 L-30 -6 C-30 -12 -28 -14 -22 -14Z" fill="#fc048c" ${Ow(4)}/></g>`;
+    if (x === "goldchain") out += `<path d="M84 146 C90 168 110 168 116 146" fill="none" stroke="#e6c24a" stroke-width="4" stroke-dasharray="5 3"/><circle cx="100" cy="166" r="5" fill="#e6c24a" ${Ow(2)}/>`;
+    if (x === "headband") out += `<path d="M66 72 C80 62 120 62 134 72 L134 80 C120 70 80 70 66 80Z" fill="#fc048c" ${Ow(3)}/>`;
+    if (x === "sparkles") out += `<g fill="#ffd84a" ${Ow(2)}><path d="M40 60 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3z"/><path d="M156 110 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2z"/><path d="M48 128 l2 -5 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2z"/></g>`;
+    if (x === "fangs") out += `<path d="M90 116 C96 120 104 120 110 116" fill="none" ${Ow(3)}/><path d="M93 117 L95 125 L97 118Z M103 118 L105 125 L107 117Z" fill="#fff" ${Ow(1.5)}/>`;
+    if (x === "bow") out += `<g transform="translate(124 50) rotate(15)"><path d="M0 0 L-16 -10 L-16 10Z M0 0 L16 -10 L16 10Z" fill="#fc048c" ${Ow(3)}/><circle r="5" fill="#fc048c" ${Ow(3)}/></g>`;
+    if (x === "patch") out += `<rect x="54" y="170" width="20" height="18" rx="3" fill="#ffd84a" ${Ow(2.5)} transform="rotate(-10 64 179)"/><path d="M58 172 L70 186 M70 172 L58 186" stroke="${INK}" stroke-width="1.5" stroke-dasharray="2 2" transform="rotate(-10 64 179)"/><path d="M90 160 C96 164 104 164 110 160" stroke="${shade(a.skin, 0.7)}" stroke-width="2" fill="none" stroke-dasharray="3 3"/>`;
     if (x === "bottle") out += `<g transform="rotate(-18 150 170)"><rect x="140" y="146" width="20" height="44" rx="6" fill="#f2b632" ${Ow(3)}/><rect x="145" y="134" width="10" height="14" rx="2" fill="#f2b632" ${Ow(3)}/><rect x="140" y="160" width="20" height="14" fill="#1a3a8a"/><path d="M145 152 L145 184" stroke="#fff" stroke-width="2.5" opacity="0.6"/></g>`;
   }
   return out;

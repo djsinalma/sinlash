@@ -2,7 +2,7 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-05.5";
+const BUILD = "2026-12-05.6";
 
 import qrcode from "/vendor/qrcode.mjs";
 
@@ -116,6 +116,30 @@ const ROSTER = [
     "name": "Sidequest Simon",
     "tag": "Went for a lighter, came back with a band",
     "crown": "king"
+  },
+  {
+    "id": "promiscuous-phil",
+    "name": "Promiscuous Phil",
+    "tag": "Shirt off by the second drop",
+    "crown": "king"
+  },
+  {
+    "id": "acrobatic-anna",
+    "name": "Acrobatic Anna",
+    "tag": "Best moves, right behind the decks",
+    "crown": "queen"
+  },
+  {
+    "id": "vesper",
+    "name": "Vesper",
+    "tag": "Only comes out after dark",
+    "crown": "queen"
+  },
+  {
+    "id": "ursa",
+    "name": "Ursa",
+    "tag": "Free hugs, all night long",
+    "crown": "queen"
   },
   {
     "id": "rambling-rosalie",
