@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DEFAULT_SETTINGS, SEED_CATEGORIES, SEED_ROASTS, SEED_WILDCARDS, type Settings } from "./seed";
 import type { Env } from "./worker";
+import { V2_ADDITIONS } from "./content-v2";
 
 export interface Category { id: number; slug: string; name: string; active: number; sort: number }
 export interface Prompt { id: number; category_id: number | null; kind: "classic" | "roast"; text: string; active: number }
@@ -51,7 +52,49 @@ export class Content extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
     const seeded = this.sql.exec("SELECT value FROM settings WHERE key = 'seeded'").toArray();
-    if (seeded.length) return;
+    if (!seeded.length) this.seed();
+    this.contentUpdates();
+  }
+
+  // Versioned content updates. Each runs once on the live database, also after a fresh seed.
+  contentUpdates() {
+    const row = this.sql.exec("SELECT value FROM settings WHERE key = 'content_v'").toArray()[0];
+    const v = row ? Number(row.value) : 1;
+    if (v < 2) {
+      this.ctx.storage.transactionSync(() => {
+        const idOf = (slug: string) => (this.sql.exec("SELECT id FROM categories WHERE slug = ?", slug).toArray()[0]?.id as number | undefined);
+        const ensure = (slug: string, name: string) => {
+          const id = idOf(slug);
+          if (id) { this.sql.exec("UPDATE categories SET name = ? WHERE id = ?", name, id); return id; }
+          const sort = this.sql.exec("SELECT COALESCE(MAX(sort), 0) + 1 AS s FROM categories").one().s as number;
+          return this.sql.exec("INSERT INTO categories (slug, name, sort) VALUES (?, ?, ?) RETURNING id", slug, name, sort).one().id as number;
+        };
+        // Berlin After Dark + Party Animals + Urban Culture -> Berlin Afterparty
+        const afterparty = ensure("berlin-after-dark", "Berlin Afterparty");
+        for (const slug of ["party-animals", "urban-culture"]) {
+          const id = idOf(slug);
+          if (!id) continue;
+          this.sql.exec("UPDATE prompts SET category_id = ? WHERE category_id = ?", afterparty, id);
+          this.sql.exec("DELETE FROM categories WHERE id = ?", id);
+        }
+        const target: Record<string, number> = {
+          "berlin-afterparty": afterparty,
+          "messy-friends": ensure("messy-friends", "Dating Fever Dreams"),
+          "main-character-energy": ensure("main-character-energy", "Main Character Energy"),
+          "guilty-pleasures": ensure("guilty-pleasures", "Guilty Pleasures"),
+        };
+        for (const [key, prompts] of Object.entries(V2_ADDITIONS)) {
+          for (const text of prompts) {
+            const dup = this.sql.exec("SELECT id FROM prompts WHERE kind = 'classic' AND lower(text) = lower(?)", text).toArray().length;
+            if (!dup) this.sql.exec("INSERT INTO prompts (category_id, kind, text) VALUES (?, 'classic', ?)", target[key], text);
+          }
+        }
+        this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '2')");
+      });
+    }
+  }
+
+  seed() {
     SEED_CATEGORIES.forEach((c, i) => {
       const id = this.sql.exec("INSERT INTO categories (slug, name, sort) VALUES (?, ?, ?) RETURNING id", c.slug, c.name, i).one().id as number;
       for (const p of c.classic) this.sql.exec("INSERT INTO prompts (category_id, kind, text) VALUES (?, 'classic', ?)", id, p);

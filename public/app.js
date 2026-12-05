@@ -132,7 +132,6 @@ function renderHome() {
   };
   const screen = h("section", { class: "screen" },
     h("div", { class: "logo" },
-      h("img", { class: "logo__by", src: "/img/sa-logo-stamp-pink.png", alt: "Sin Alma" }),
       h("h1", { class: "logo__mark" }, h("img", { src: "/img/sinlash-logo.svg", alt: "sinlash", width: 640, height: 220 })),
       h("p", { class: "logo__tag" }, "Say it. ", h("b", {}, "Own it."), " Get roasted."),
     ),
