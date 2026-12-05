@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DEFAULT_SETTINGS, SEED_CATEGORIES, SEED_ROASTS, SEED_WILDCARDS, type Settings } from "./seed";
 import type { Env } from "./worker";
+import { V5_GUILTY_PLEASURES } from "./content-v5";
 import { V2_ADDITIONS } from "./content-v2";
 
 export interface Category { id: number; slug: string; name: string; active: number; sort: number; description: string; art: string; color: string }
@@ -121,6 +122,14 @@ export class Content extends DurableObject<Env> {
       ];
       for (const [slug, d, art, color] of decks) this.sql.exec("UPDATE categories SET description = ?, art = ?, color = ? WHERE slug = ? AND description = ''", d, art, color, slug);
       this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '4')");
+    }
+    if (v < 5) {
+      const gp = this.sql.exec("SELECT id FROM categories WHERE slug = 'guilty-pleasures'").toArray()[0]?.id as number | undefined;
+      if (gp) for (const text of V5_GUILTY_PLEASURES) {
+        const dup = this.sql.exec("SELECT id FROM prompts WHERE kind = 'classic' AND lower(text) = lower(?)", text).toArray().length;
+        if (!dup) this.sql.exec("INSERT INTO prompts (category_id, kind, text) VALUES (?, 'classic', ?)", gp, text);
+      }
+      this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '5')");
     }
   }
 

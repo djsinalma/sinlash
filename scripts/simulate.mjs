@@ -89,6 +89,24 @@ async function game(N) {
     }
     const expectedDuels = Object.values(authorsOf).filter((a) => !(r === 1 && a.includes(players[N - 1].pid) && players[N - 1].state.tasks.at(-1)?.mid === Object.keys(authorsOf).find((k) => authorsOf[k] === a) && a.length === 2)).length;
     assert(duels === expectedDuels, `R${r + 1}: ${duels} duels voted (unanswered duel skipped in round 2)`);
+    await wait((s) => s.phase === "results" || s.phase === "decree" || s.phase === "final", "results");
+    const rs = host.state;
+    const gains = rs.players.map((p) => p.gained);
+    const low = Math.min(...gains);
+    await assert(JSON.stringify([...(rs.round.losers || [])].sort()) === JSON.stringify(rs.players.filter((p) => p.gained === low).map((p) => p.name).sort()), `R${r + 1}: shot for lowest scorer(s): ${(rs.round.losers || []).join(", ")}`);
+    if (r < 3) {
+      await wait((s) => s.phase === "decree", "decree");
+      const ruler = host.state.ruler;
+      const top = Math.max(...host.state.players.map((p) => p.score));
+      await assert(ruler && host.state.players.find((p) => p.id === ruler.id).score === top, `R${r + 1}: ${ruler.crown} ${ruler.name} leads and makes the rule`);
+      const other = players.find((p) => p.pid !== ruler.id);
+      other.send({ t: "decree", text: "nope" });
+      await sleep(120);
+      await assert(host.state.phase === "decree", "only the King/Queen can set the rule");
+      byPid[ruler.id].send({ t: "decree", text: `Rule ${r + 1}: drink with your left hand` });
+      await wait((s) => s.round?.index === r + 1, "next round");
+      await assert(host.state.round.rule?.text === `Rule ${r + 1}: drink with your left hand` && host.state.round.rule.by === ruler.name, `R${r + 2}: house rule shown to everyone`);
+    }
   }
   await wait((s) => s.phase === "final", "final");
   const ok = host.state.players.every((p) => p.score === earned[p.id]);

@@ -11,9 +11,12 @@ import { MODES, ROUND_TYPES, rid, shuffle, type Match } from "./modes";
 import type { Settings } from "./seed";
 import type { Env } from "./worker";
 import { AVATARS, AVATAR_IDS } from "./avatars";
+
+const CROWN: Record<string, Crown> = Object.fromEntries(AVATARS.map((a) => [a.id, a.crown as Crown]));
 import { BUILD } from "./build";
 
-type Phase = "lobby" | "intro" | "writing" | "voting" | "reveal" | "results" | "final";
+type Phase = "lobby" | "intro" | "writing" | "voting" | "reveal" | "results" | "decree" | "final";
+type Crown = "king" | "queen";
 
 interface Player {
   id: string;
@@ -60,6 +63,8 @@ interface RoundState {
   current: number; // index into votable matches during voting/reveal
   order: number[]; // indexes of matches that get voted on, in play order
   gained: Record<string, number>;
+  rule?: { text: string; by: string; crown: Crown } | null; // house rule set by the King/Queen for this round
+  losers?: string[]; // lowest scorers of the round: they drink a shot
 }
 
 interface RoomState {
@@ -80,6 +85,8 @@ interface RoomState {
   usedWildcardIds: number[];
   categoryIds: number[];
   gameNo: number;
+  ruler?: { id: string; crown: Crown } | null; // current leader after a finished round
+  decree?: { text: string | null } | null;
 }
 
 const IDLE_TTL_MS = 3 * 60 * 60 * 1000; // rooms vanish 3 hours after the last activity
@@ -192,13 +199,21 @@ export class Room extends DurableObject<Env> {
         return this.onSubmit(ws, pid, String(msg.mid ?? ""), msg.text);
       case "vote":
         return this.onVote(ws, pid, msg.eid, msg.checks);
+      case "decree": {
+        if (s.phase !== "decree" || s.ruler?.id !== pid) return;
+        const text = clean(msg.text, 100);
+        if (!text) return this.sendError(ws, "empty", "Write a rule first.");
+        s.decree = { text };
+        await this.nextRound();
+        return;
+      }
       case "skip":
         if (!isHost || s.phase === "lobby" || s.phase === "final") return;
         await this.advance();
         return;
       case "again":
         if (!isHost || s.phase !== "final") return;
-        s.phase = "lobby"; s.phaseEndsAt = null; s.round = null; s.roundIndex = -1;
+        s.phase = "lobby"; s.phaseEndsAt = null; s.round = null; s.roundIndex = -1; s.ruler = null; s.decree = null;
         await this.save(); this.broadcast();
         return;
       case "kick": {
@@ -305,6 +320,8 @@ export class Room extends DurableObject<Env> {
     s.usedPromptIds = [];
     s.usedWildcardIds = [];
     s.roundIndex = -1;
+    s.ruler = null;
+    s.decree = null;
     s.gameNo += 1;
     await this.nextRound();
   }
@@ -360,6 +377,7 @@ export class Room extends DurableObject<Env> {
     const s = this.state!;
     const r = s.round;
     if (!r) return;
+    if (s.phase === "decree" && s.ruler && !s.players[s.ruler.id]?.connected) { await this.advance(); return; }
     if (s.phase === "writing") {
       const online = new Set(this.connectedIds());
       const waiting = r.matches.some((m) => m.authors.some((a) => online.has(a) && !m.answers[a]));
@@ -403,8 +421,10 @@ export class Room extends DurableObject<Env> {
       index: s.roundIndex, type: def.type, title: def.title, participants, wildcards: setup.wildcards,
       matches: setup.matches.map((m) => ({ ...m, answers: {}, entries: [], votes: {}, checks: {} })),
       current: 0, order: [], gained: {},
+      rule: s.ruler && s.decree?.text ? { text: s.decree.text, by: s.ruler.id, crown: s.ruler.crown } : null,
     };
-    this.setPhase("intro", s.settings!.timers.introSeconds);
+    s.decree = null;
+    this.setPhase("intro", s.settings!.timers.introSeconds + (s.round.rule ? 4 : 0));
     await this.save();
     this.broadcast();
   }
@@ -429,7 +449,7 @@ export class Room extends DurableObject<Env> {
         });
         r!.current = 0;
         if (r!.order.length) this.setPhase("voting", t!.votingSeconds);
-        else this.setPhase("results", t!.resultsSeconds);
+        else this.enterResults();
         break;
       }
       case "voting":
@@ -441,10 +461,21 @@ export class Room extends DurableObject<Env> {
           r!.current += 1;
           this.setPhase("voting", t!.votingSeconds);
         } else {
-          this.setPhase("results", t!.resultsSeconds);
+          this.enterResults();
         }
         break;
-      case "results":
+      case "results": {
+        // Between rounds the leader becomes King/Queen and sets a house rule for the next round.
+        const more = s.roundIndex + 1 < MODES[s.modeId].rounds.length;
+        if (more && s.ruler && s.players[s.ruler.id]?.connected) {
+          s.decree = { text: null };
+          this.setPhase("decree", t!.decreeSeconds ?? 40);
+          break;
+        }
+        await this.nextRound();
+        return;
+      }
+      case "decree":
         await this.nextRound();
         return;
       default:
@@ -452,6 +483,20 @@ export class Room extends DurableObject<Env> {
     }
     await this.save();
     this.broadcast();
+  }
+
+  enterResults() {
+    const s = this.state!;
+    const r = s.round!;
+    // Shot for the lowest scorer(s) of this round.
+    const ids = r.participants.filter((id) => s.players[id]);
+    const low = Math.min(...ids.map((id) => r.gained[id] ?? 0));
+    r.losers = ids.length > 1 ? ids.filter((id) => (r.gained[id] ?? 0) === low) : [];
+    // King/Queen: overall leader; ties go to whoever gained more this round, then to who joined first.
+    const lead = Object.values(s.players).filter((p) => p.connected)
+      .sort((a, b) => b.score - a.score || (r.gained[b.id] ?? 0) - (r.gained[a.id] ?? 0) || a.joinedAt - b.joinedAt)[0];
+    s.ruler = lead && lead.score > 0 ? { id: lead.id, crown: CROWN[lead.avatar] ?? "queen" } : s.ruler ?? null;
+    this.setPhase("results", s.settings!.timers.resultsSeconds);
   }
 
   // Server-side scoring for one match. All values come from the configurable settings.
@@ -546,10 +591,16 @@ export class Room extends DurableObject<Env> {
       promptsPerPlayer: s.settings?.game.promptsPerPlayer ?? 3,
       scoring: s.settings?.scoring ?? null,
       categoryIds: s.categoryIds,
+      ruler: s.ruler && s.players[s.ruler.id] ? { id: s.ruler.id, name: s.players[s.ruler.id].name, crown: s.ruler.crown } : null,
     };
+    if (s.phase === "decree") out.decree = { mine: s.ruler?.id === pid };
 
     if (r && rt) {
-      out.round = { index: r.index, type: r.type, title: r.title, label: rt.label, rules: rt.rules, wildcardCheck: !!rt.wildcardCheck };
+      out.round = {
+        index: r.index, type: r.type, title: r.title, label: rt.label, rules: rt.rules, wildcardCheck: !!rt.wildcardCheck,
+        rule: r.rule ? { text: r.rule.text, by: name(r.rule.by), crown: r.rule.crown } : null,
+        losers: (r.losers ?? []).map((id) => name(id)),
+      };
       out.wildcard = r.wildcards[pid] ?? null;
       out.tasks = this.myMatches(pid).map((m) => ({ mid: m.mid, prompt: m.prompt, target: name(m.targetId), answer: m.answers[pid] ?? null }));
       if (cur) {

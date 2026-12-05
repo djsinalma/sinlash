@@ -164,6 +164,7 @@ export const DEFAULT_SETTINGS = {
     votingSeconds: 20,
     revealSeconds: 6,
     resultsSeconds: 10,
+    decreeSeconds: 40,
   },
   game: {
     minPlayers: 3,

@@ -256,3 +256,48 @@ select.input option { background: #1b1b1b; color: var(--text); }
 .pack__check { position: absolute; top: 14px; right: 10px; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--pink); display: grid; place-items: center; font-weight: 900; font-size: 13px; }
 .deckinfo { border-left: 3px solid var(--pink); padding: 2px 0 2px 12px; display: grid; gap: 4px; }
 .deckinfo__name { font-family: var(--display); font-size: 18px; }
+
+/* ---- home readability over the sunset yard ---------------------------------- */
+.is-home .logo__tag, .is-home .age { background: rgba(14, 8, 18, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 6px 14px; }
+.is-home .age { color: #e2e2e2; padding: 5px 14px 5px 6px; }
+.is-home .logo__tag { margin-top: 2px; text-shadow: 0 1px 0 #000; }
+
+/* ---- lobby table ---------------------------------------------------------------- */
+.tablescene { position: relative; border-radius: 12px; overflow: hidden; padding: 14px 8px 12px; display: grid; gap: 0;
+  background: linear-gradient(rgba(18, 10, 22, 0.55), rgba(18, 10, 22, 0.75)), url("/img/home-scene.svg?v=2026-12-05.4") 50% 78% / 260% auto no-repeat, #24121f; }
+.tablescene__row { display: flex; justify-content: center; gap: 4px; position: relative; }
+.tablescene__row--back { z-index: 1; margin-bottom: -22px; }
+.tablescene__row--front { z-index: 3; margin-top: -16px; }
+.tablescene__table { position: relative; z-index: 2; height: 58px; margin: 0 2px; }
+.tablescene__table svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
+.seat { width: 19%; max-width: 86px; display: grid; justify-items: center; gap: 2px; animation: seatbob 2.2s ease-in-out infinite alternate; }
+.seat__av { width: 100%; aspect-ratio: 1; display: block; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); animation: pop 0.45s var(--pop) both; }
+.seat--back { flex-direction: column; }
+.seat--back .seat__name { order: -1; margin-bottom: 2px; }
+.seat__name { font-family: var(--pixel); font-size: 7px; letter-spacing: 0.04em; background: rgba(0, 0, 0, 0.7); color: #fff; padding: 3px 5px; border-radius: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat.is-me .seat__name { background: var(--pink); }
+.seat--empty { animation: none; opacity: 0.6; }
+.seat__ghost { width: 70%; aspect-ratio: 1; border: 2px dashed rgba(255, 255, 255, 0.4); border-radius: 50%; display: grid; place-items: center; font-family: var(--pixel); color: rgba(255, 255, 255, 0.6); margin: 15%; }
+@keyframes seatbob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+
+/* ---- King / Queen, house rules, shots -------------------------------------------- */
+.crown { display: inline-block; width: 18px; line-height: 0; }
+.crown svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.crown--lg { width: 26px; }
+.crown--xl { width: 54px; position: absolute; left: 50%; top: -30px; transform: translateX(-50%) rotate(-8deg); animation: crownbob 1.6s ease-in-out infinite alternate; }
+.crown--on { position: absolute; left: 50%; top: -9px; transform: translateX(-50%) rotate(-10deg); width: 20px; }
+.av-wrap { position: relative; display: inline-block; line-height: 0; }
+.ruler-tag { font-family: var(--pixel); font-size: 7px; color: #121212; background: #ffd84a; border-radius: 4px; padding: 3px 5px; margin-left: 8px; vertical-align: middle; }
+.board li.ruler { border-color: rgba(255, 216, 74, 0.6); }
+.lawbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 216, 74, 0.1); border: 1px solid rgba(255, 216, 74, 0.45); font-size: 13px; }
+.lawbar b { color: #ffd84a; font-weight: 700; }
+.card--law { border-color: rgba(255, 216, 74, 0.6); background: linear-gradient(135deg, rgba(255, 216, 74, 0.1), transparent 60%), var(--card); }
+.card--law .eyebrow { color: #ffd84a; }
+.law__text { font-size: 20px; font-weight: 700; margin: 0; }
+.card--shot { border-color: var(--pink); text-align: center; align-items: center; }
+.shot__text { font-family: var(--display); font-size: 22px; margin: 0; color: #fff; }
+.decree { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 34px 0 6px; }
+.decree__av { position: relative; line-height: 0; animation: pop 0.6s var(--pop) both; }
+.podium__avatars .av-wrap { margin-top: 26px; }
+@keyframes crownbob { from { transform: translateX(-50%) rotate(-8deg) translateY(0); } to { transform: translateX(-50%) rotate(-4deg) translateY(-4px); } }

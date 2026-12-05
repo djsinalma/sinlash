@@ -3,62 +3,74 @@ export const AVATARS = [
   {
     "id": "sin-alma",
     "name": "Sin Alma",
-    "tag": "your idol's favorite dj. born to sin!"
+    "tag": "your idol's favorite dj. born to sin!",
+    "crown": "king"
   },
   {
     "id": "fur-fifi",
     "name": "Fur Fifi",
-    "tag": "Arrived Friday, leaves Tuesday"
+    "tag": "Arrived Friday, leaves Tuesday",
+    "crown": "queen"
   },
   {
     "id": "latex-lana",
     "name": "Latex Lana",
-    "tag": "Dress code is a lifestyle"
+    "tag": "Dress code is a lifestyle",
+    "crown": "queen"
   },
   {
     "id": "tracksuit-tobi",
     "name": "Tracksuit Tobi",
-    "tag": "Whistle at every drop"
+    "tag": "Whistle at every drop",
+    "crown": "king"
   },
   {
     "id": "afterhours-andy",
     "name": "Afterhours Andy",
-    "tag": "Still going, somehow"
+    "tag": "Still going, somehow",
+    "crown": "king"
   },
   {
     "id": "wodka-willy",
     "name": "Wodka Willy",
-    "tag": "Just one more round"
+    "tag": "Just one more round",
+    "crown": "king"
   },
   {
     "id": "kinky-karo",
     "name": "Kinky Karo",
-    "tag": "Knows every darkroom by name, position and taste."
+    "tag": "Knows every darkroom by name, position and taste.",
+    "crown": "queen"
   },
   {
     "id": "hinge-heidi",
     "name": "Hinge Heidi",
-    "tag": "Swiping between sets"
+    "tag": "Swiping between sets",
+    "crown": "queen"
   },
   {
     "id": "poly-pascal",
     "name": "Poly Pascal",
-    "tag": "Brought his partner, her partner and their partner"
+    "tag": "Brought his partner, her partner and their partner",
+    "crown": "king"
   },
   {
     "id": "horny-hannah",
     "name": "Horny Hannah",
-    "tag": "Already flirting with the bouncer"
+    "tag": "Already flirting with the bouncer",
+    "crown": "queen"
   },
   {
     "id": "sidequest-simon",
     "name": "Sidequest Simon",
-    "tag": "Went for a lighter, came back with a band"
+    "tag": "Went for a lighter, came back with a band",
+    "crown": "king"
   },
   {
     "id": "rambling-rosalie",
     "name": "Rambling Rosalie",
-    "tag": "Long story short... it's not short"
+    "tag": "Long story short... it's not short",
+    "crown": "queen"
   }
 ];
 export const AVATAR_IDS = new Set(AVATARS.map((a) => a.id));
