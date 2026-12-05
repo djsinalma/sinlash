@@ -1,13 +1,16 @@
 // Game modes and round types.
-// A mode is an ordered list of round types. Round types own their setup (who gets which prompt)
-// and declare which scoring bonus applies. The room engine runs any mode without changes,
-// so a new mode is just a new entry in MODES (and, if needed, a new round type).
+// A round is a set of "matches": one prompt answered by two players (three when the head count needs it).
+// Every player answers several prompts per round (default 3). Voting then runs match by match, and the
+// authors of a match can't vote on it. Round types decide which prompts are used, whether a secret
+// wildcard or a roast target is attached, and which bonus a match win earns. The room engine runs any
+// mode unchanged, so a new mode is a new entry in MODES (and, if needed, a new round type).
 import type { GameContent } from "./content";
 import type { Settings } from "./seed";
 
-export interface Task {
+export interface Match {
+  mid: string;
   prompt: string;
-  wildcard?: string;
+  authors: string[];
   targetId?: string;
 }
 
@@ -17,11 +20,12 @@ export interface SetupContext {
   content: GameContent;
   usedPromptIds: Set<number>;
   usedWildcardIds: Set<number>;
+  promptsPerPlayer: number;
 }
 
 export interface RoundSetup {
-  headline: string; // shown to everyone during writing
-  tasks: Record<string, Task>;
+  matches: Match[];
+  wildcards: Record<string, string>; // secret instruction per player for this round
 }
 
 export interface RoundType {
@@ -31,8 +35,12 @@ export interface RoundType {
   writingTimer: keyof Settings["timers"];
   winBonus: keyof Settings["scoring"];
   wildcardCheck?: boolean; // voters also judge whether each answer nailed its wildcard
-  revealWildcardsInVoting?: boolean;
   setup(ctx: SetupContext): RoundSetup;
+}
+
+export function rid(len = 8): string {
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(len)), (b) => abc[b % abc.length]).join("");
 }
 
 export function shuffle<T>(arr: T[]): T[] {
@@ -45,63 +53,114 @@ export function shuffle<T>(arr: T[]): T[] {
 }
 
 function pickUnused<T extends { id: number }>(pool: T[], used: Set<number>): T | undefined {
-  const fresh = pool.filter((p) => !used.has(p.id));
-  const choice = shuffle(fresh.length ? fresh : pool)[0];
+  let fresh = pool.filter((p) => !used.has(p.id));
+  if (!fresh.length) { for (const p of pool) used.delete(p.id); fresh = pool; }
+  const choice = shuffle(fresh)[0];
   if (choice) used.add(choice.id);
   return choice;
 }
 
+/**
+ * Splits players into author groups: every player appears `per` times, groups are pairs, never the
+ * same player twice in a group, and the same pair repeats as rarely as possible. When the slot count is
+ * odd, one group gets three authors (or, with `noTrio`, one player gets one prompt less).
+ */
+export function makeGroups(players: string[], per: number, noTrio = false): string[][] {
+  let best: string[][] = [];
+  let bestScore = Infinity;
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const slots = shuffle(players.flatMap((p) => Array(per).fill(p)));
+    let trio = false;
+    if (slots.length % 2 === 1) {
+      if (noTrio || players.length < 3) slots.pop();
+      else trio = true;
+    }
+    const groups: string[][] = [];
+    const pool = [...slots];
+    let ok = true;
+    const pairCount = new Map<string, number>();
+    const key = (a: string, b: string) => (a < b ? a + "|" + b : b + "|" + a);
+    while (pool.length) {
+      const size = trio && pool.length === 3 ? 3 : 2;
+      const g = [pool.shift()!];
+      while (g.length < size) {
+        // Prefer a partner not in the group yet and paired with these players the fewest times.
+        let bi = -1, bs = Infinity;
+        for (let i = 0; i < pool.length; i++) {
+          if (g.includes(pool[i])) continue;
+          const s = g.reduce((n, x) => n + (pairCount.get(key(x, pool[i])) ?? 0), 0);
+          if (s < bs) { bs = s; bi = i; }
+        }
+        if (bi < 0) { ok = false; break; }
+        g.push(pool.splice(bi, 1)[0]);
+      }
+      if (!ok) break;
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) pairCount.set(key(g[i], g[j]), (pairCount.get(key(g[i], g[j])) ?? 0) + 1);
+      groups.push(g);
+    }
+    if (!ok) continue;
+    const score = [...pairCount.values()].reduce((n, c) => n + (c - 1) * (c - 1), 0);
+    if (score < bestScore) { best = groups; bestScore = score; if (score === 0) break; }
+  }
+  return shuffle(best);
+}
+
 const FALLBACK_PROMPT = "The worst thing to say at 6 AM on the dancefloor";
+
+function classicMatches(ctx: SetupContext): Match[] {
+  return makeGroups(ctx.playerIds, ctx.promptsPerPlayer, ctx.playerIds.length < 5).map((authors) => ({
+    mid: rid(),
+    prompt: pickUnused(ctx.content.classic, ctx.usedPromptIds)?.text ?? FALLBACK_PROMPT,
+    authors,
+  }));
+}
 
 const classic: RoundType = {
   id: "classic",
   label: "Classic",
-  rules: "Everyone gets the same prompt. Write the funniest answer. Votes are anonymous and you can't vote for yourself.",
+  rules: "You get 3 prompts. Each one is a duel: someone else answers the same prompt. Then everyone else votes. You can't vote on your own duels.",
   writingTimer: "writingSeconds",
   winBonus: "roundWinBonus",
   setup(ctx) {
-    const prompt = pickUnused(ctx.content.classic, ctx.usedPromptIds)?.text ?? FALLBACK_PROMPT;
-    const tasks: Record<string, Task> = {};
-    for (const id of ctx.playerIds) tasks[id] = { prompt };
-    return { headline: prompt, tasks };
+    return { matches: classicMatches(ctx), wildcards: {} };
   },
 };
 
 const wildcard: RoundType = {
   id: "wildcard",
   label: "Wildcard",
-  rules: "Same prompt for everyone, plus a secret wildcard only you can see. Answer the prompt AND follow your wildcard. Nail it for bonus points.",
+  rules: "3 prompts again, plus a secret wildcard only you can see. Follow it in every answer. Voters tick who nailed their wildcard for bonus points.",
   writingTimer: "writingSeconds",
   winBonus: "roundWinBonus",
   wildcardCheck: true,
-  revealWildcardsInVoting: true,
   setup(ctx) {
-    const prompt = pickUnused(ctx.content.classic, ctx.usedPromptIds)?.text ?? FALLBACK_PROMPT;
-    const tasks: Record<string, Task> = {};
-    for (const id of ctx.playerIds) {
-      const w = pickUnused(ctx.content.wildcards, ctx.usedWildcardIds)?.text ?? "Be unnecessarily dramatic.";
-      tasks[id] = { prompt, wildcard: w };
-    }
-    return { headline: prompt, tasks };
+    const wildcards: Record<string, string> = {};
+    for (const id of ctx.playerIds) wildcards[id] = pickUnused(ctx.content.wildcards, ctx.usedWildcardIds)?.text ?? "Be unnecessarily dramatic.";
+    return { matches: classicMatches(ctx), wildcards };
   },
 };
 
 const roast: RoundType = {
   id: "roast",
   label: "Roast Battle",
-  rules: "You get a secret target. Roast them with love: their vibe, habits and party moves. Nothing about looks, identity, health or background.",
+  rules: "3 roast duels. Each one names a player to roast. Roast them with love: vibes, habits and party moves. Nothing about looks, identity, health or background.",
   writingTimer: "roastWritingSeconds",
   winBonus: "roastWinBonus",
   setup(ctx) {
-    const template = pickUnused(ctx.content.roast, ctx.usedPromptIds)?.text ?? "The warning label {target} should come with";
-    // Shuffled cycle: everyone roasts exactly one person and is roasted exactly once. No self-roasts.
-    const order = shuffle(ctx.playerIds);
-    const tasks: Record<string, Task> = {};
-    order.forEach((id, i) => {
-      const target = order[(i + 1) % order.length];
-      tasks[id] = { prompt: template.replaceAll("{target}", ctx.names[target] ?? "them"), targetId: target };
-    });
-    return { headline: template.replaceAll("{target}", "your target"), tasks };
+    const groups = makeGroups(ctx.playerIds, ctx.promptsPerPlayer, ctx.playerIds.length < 5);
+    const targeted = new Map<string, number>(ctx.playerIds.map((p) => [p, 0]));
+    const matches: Match[] = [];
+    for (const authors of groups) {
+      // Target: someone who isn't writing this roast, preferring whoever has been roasted the least.
+      const options = shuffle(ctx.playerIds.filter((p) => !authors.includes(p)));
+      if (!options.length) continue;
+      options.sort((a, b) => targeted.get(a)! - targeted.get(b)!);
+      const target = options[0];
+      targeted.set(target, targeted.get(target)! + 1);
+      const template = pickUnused(ctx.content.roast, ctx.usedPromptIds)?.text ?? "The warning label {target} should come with";
+      matches.push({ mid: rid(), prompt: template.replaceAll("{target}", ctx.names[target] ?? "them"), authors, targetId: target });
+    }
+    return { matches, wildcards: {} };
   },
 };
 

@@ -15,7 +15,7 @@ let screenKey = "";
 let retry = 0;
 let retryTimer = null;
 let wantSocket = false;
-let ui = { categories: null, selectedCats: new Set(), vote: null, checks: new Set(), editing: false, draft: "" };
+let ui = { categories: null, selectedCats: new Set(), vote: null, checks: new Set(), drafts: {}, sent: {} };
 
 // ---- helpers ------------------------------------------------------------------
 function h(tag, attrs = {}, ...kids) {
@@ -60,7 +60,13 @@ function connect() {
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.t === "welcome") { session.pid = msg.pid; session.token = msg.token; saveSession(); }
-    else if (msg.t === "state") { clockOffset = msg.serverNow - Date.now(); state = msg; render(); }
+    else if (msg.t === "state") {
+      clockOffset = msg.serverNow - Date.now();
+      // Keep answers sent but not yet confirmed, so a late update can't jump back to an earlier prompt.
+      for (const t of msg.tasks || []) if (!t.answer && ui.sent[t.mid]) t.answer = ui.sent[t.mid];
+      state = msg;
+      render();
+    }
     else if (msg.t === "error") {
       if (msg.code === "no_room" || msg.code === "full") { leave(); toast(msg.message, 4000); }
       else toast(msg.message);
@@ -134,6 +140,7 @@ function renderHome() {
     h("div", { class: "logo" },
       h("h1", { class: "logo__mark" }, h("img", { src: "/img/sinlash-logo.svg", alt: "sinlash", width: 640, height: 220 })),
       h("p", { class: "logo__tag" }, "Say it. ", h("b", {}, "Own it."), " Get roasted."),
+      h("p", { class: "age" }, h("span", { class: "age__badge" }, "18+"), "Adult humour. Play nice, roast with love."),
     ),
     h("div", { class: "card" },
       h("label", { class: "label", for: "name" }, "Your name"),
@@ -150,9 +157,9 @@ function renderHome() {
     h("details", { class: "card" },
       h("summary", { class: "row", style: "justify-content:space-between" }, h("span", { class: "eyebrow" }, "How to play"), h("span", { class: "pixel muted" }, "+")),
       h("ol", { class: "steps" },
-        h("li", {}, h("span", { class: "pixel" }, "01"), h("span", {}, "Grab 3 to 10 friends. Everyone plays on their own phone.")),
-        h("li", {}, h("span", { class: "pixel" }, "02"), h("span", {}, "Answer prompts about Berlin nights, guilty pleasures and messy friends.")),
-        h("li", {}, h("span", { class: "pixel" }, "03"), h("span", {}, "Vote for the funniest answer. Everything is anonymous until the reveal.")),
+        h("li", {}, h("span", { class: "pixel" }, "01"), h("span", {}, "Grab 3 to 10 friends (18+). Everyone plays on their own phone.")),
+        h("li", {}, h("span", { class: "pixel" }, "02"), h("span", {}, "Each round you answer 3 prompts. Every prompt is a duel against another player.")),
+        h("li", {}, h("span", { class: "pixel" }, "03"), h("span", {}, "Everyone else votes duel by duel. Anonymous until the reveal, and you never vote on your own duel.")),
         h("li", {}, h("span", { class: "pixel" }, "04"), h("span", {}, "Four rounds: Classic, Classic, Wildcard, Roast Battle. Most points wins.")),
       ),
     ),
@@ -168,7 +175,7 @@ function hud(withTimer = true) {
       h("div", { class: "pips", "aria-label": `Round ${idx + 1} of ${state.totalRounds}` },
         state.rounds.map((_, i) => h("span", { class: `pip ${i < idx ? "done" : i === idx ? "now" : ""}` }))),
       h("div", { class: "row" },
-        isHost() && ["intro", "writing", "voting", "results"].includes(state.phase)
+        isHost() && ["intro", "writing", "voting", "reveal", "results"].includes(state.phase)
           ? h("button", { class: "btn btn--ghost btn--small", onclick: () => send({ t: "skip" }), title: "Host: skip to the next step" }, "skip >") : null,
         withTimer && state.phaseEndsAt ? h("span", { class: "secs", "data-secs": "" }, "") : null,
         h("span", { class: "score-chip" }, `${me()?.score ?? 0} pts`),
@@ -180,8 +187,9 @@ function hud(withTimer = true) {
 }
 
 function waitingList(label) {
-  const r = state.round;
-  const people = state.phase === "writing" ? state.players.filter((p) => p.playing && p.connected) : state.players.filter((p) => p.connected);
+  let people = state.players.filter((p) => p.connected);
+  if (state.phase === "writing") people = people.filter((p) => p.playing);
+  if (state.phase === "voting") people = people.filter((p) => !p.author);
   return h("div", { class: "card", "data-dyn": "waiting" },
     h("span", { class: "label" }, label),
     h("div", { class: "waiting" }, people.map((p) => h("span", { class: `w ${p.done ? "ok" : ""}` }, (p.done ? "✓ " : "… ") + p.name))),
@@ -261,67 +269,87 @@ function renderIntro() {
 
 function renderWriting() {
   const r = state.round;
-  const task = state.task;
-  if (!task) {
+  const tasks = state.tasks || [];
+  if (!tasks.length) {
     return h("section", { class: "screen" }, hud(),
       h("div", { class: "card" }, h("span", { class: "eyebrow" }, "You're in next round"), h("p", {}, "This round started before you joined. Hang tight, you can vote in a sec.")),
       waitingList("Writing"));
   }
-  const submitted = !!state.mySubmission && !ui.editing;
-  const parts = [hud(), h("span", { class: "eyebrow" }, `${r.title}`)];
-  if (task.target) parts.push(h("div", { class: "card card--secret" }, h("span", { class: "eyebrow" }, "Secret target"), h("p", { class: "h2" }, `You're roasting ${task.target}`), h("p", { class: "muted", style: "font-size:13px" }, "Keep it playful. Vibes and habits, not identity or looks.")));
-  parts.push(h("div", { class: "card card--pink" }, h("span", { class: "label" }, "Prompt"), h("p", { class: "prompt" }, task.prompt)));
-  if (task.wildcard) parts.push(h("div", { class: "card card--secret" }, h("span", { class: "eyebrow" }, "Secret wildcard · only you see this"), h("p", { style: "font-weight:700;font-size:18px" }, task.wildcard)));
+  const open = tasks.filter((t) => !t.answer);
+  const parts = [hud(), h("div", { class: "row", style: "justify-content:space-between" },
+    h("span", { class: "eyebrow" }, r.title),
+    h("span", { class: "pixel muted" }, `${tasks.length - open.length}/${tasks.length}`))];
+  if (state.wildcard) parts.push(h("div", { class: "card card--secret" }, h("span", { class: "eyebrow" }, "Secret wildcard · only you see this"), h("p", { style: "font-weight:700;font-size:18px" }, state.wildcard), h("p", { class: "muted", style: "font-size:13px" }, "Use it in every answer this round.")));
 
-  if (submitted) {
+  if (!open.length) {
     parts.push(
-      h("div", { class: "locked" }, h("div", { class: "locked__icon" }, "✓"), h("p", { class: "pixel" }, "Locked in"), h("p", { class: "muted" }, `"${state.mySubmission}"`),
-        h("button", { class: "link", onclick: () => { ui.editing = true; ui.draft = state.mySubmission; screenKey = ""; render(); } }, "Edit answer")),
+      h("div", { class: "locked" }, h("div", { class: "locked__icon" }, "✓"), h("p", { class: "pixel" }, "All locked in"), h("p", { class: "muted" }, "Waiting for the others…")),
+      h("div", { class: "card" }, h("span", { class: "label" }, "Your answers"), h("ol", { class: "steps" }, tasks.map((t, i) => h("li", {}, h("span", { class: "pixel" }, pad2(i + 1)), h("span", {}, h("span", { class: "muted" }, t.prompt + " "), h("b", {}, t.answer)))))),
       waitingList("Who's done"),
     );
-  } else {
-    const max = state.maxAnswerLength;
-    const ta = h("textarea", { class: "textarea", maxlength: max, placeholder: task.target ? `Roast ${task.target}…` : "Your answer…", enterkeyhint: "send", "aria-label": "Your answer" });
-    ta.value = ui.draft || "";
-    const counter = h("span", { class: "pixel muted counter" }, `${ta.value.length}/${max}`);
-    const btn = h("button", { class: "btn", disabled: !ta.value.trim() }, "Lock it in");
-    const submit = () => {
-      const text = ta.value.trim();
-      if (!text) return;
-      ui.editing = false; ui.draft = text;
-      send({ t: "submit", text });
-    };
-    ta.addEventListener("input", () => { ui.draft = ta.value; counter.textContent = `${ta.value.length}/${max}`; counter.classList.toggle("warn", ta.value.length > max - 15); btn.disabled = !ta.value.trim(); });
-    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } });
-    btn.addEventListener("click", submit);
-    parts.push(h("div", { class: "card" }, ta, counter), h("div", { class: "sticky-cta" }, btn));
+    return h("section", { class: "screen" }, parts);
   }
+  const task = open[0];
+  const num = tasks.indexOf(task) + 1;
+  parts.push(h("div", { class: "card card--pink" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("span", { class: "label" }, `Prompt ${num} of ${tasks.length}`), task.target ? h("span", { class: "tag tag--cyan" }, `roast ${task.target}`) : null),
+    h("p", { class: "prompt" }, task.prompt)));
+  const max = state.maxAnswerLength;
+  const ta = h("textarea", { class: "textarea", maxlength: max, placeholder: task.target ? `Roast ${task.target}…` : "Your answer…", enterkeyhint: num < tasks.length ? "next" : "send", "aria-label": "Your answer" });
+  ta.value = ui.drafts[task.mid] || "";
+  const counter = h("span", { class: "pixel muted counter" }, `${ta.value.length}/${max}`);
+  const btn = h("button", { class: "btn", disabled: !ta.value.trim() }, open.length > 1 ? "Lock it in · next" : "Lock it in");
+  const submit = () => {
+    const text = ta.value.trim();
+    if (!text) return;
+    btn.disabled = true;
+    send({ t: "submit", mid: task.mid, text });
+    // Show the next prompt right away (inside the tap, so phones keep the keyboard open).
+    task.answer = text;
+    ui.sent[task.mid] = text;
+    ui.focusNext = true;
+    render();
+  };
+  ta.addEventListener("input", () => { ui.drafts[task.mid] = ta.value; counter.textContent = `${ta.value.length}/${max}`; counter.classList.toggle("warn", ta.value.length > max - 15); btn.disabled = !ta.value.trim(); });
+  ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } });
+  btn.addEventListener("click", submit);
+  parts.push(h("div", { class: "card" }, ta, counter), h("div", { class: "sticky-cta" }, btn));
   return h("section", { class: "screen" }, parts);
+}
+
+function matchHead(m, suffix) {
+  return [h("div", { class: "row", style: "justify-content:space-between" },
+      h("span", { class: "eyebrow" }, `${state.round.title} · ${suffix}`),
+      h("span", { class: "pixel muted" }, `duel ${m.number}/${m.total}`)),
+    h("div", { class: "card card--pink" },
+      m.target ? h("span", { class: "tag tag--cyan", style: "justify-self:start;align-self:flex-start" }, `roasting ${m.target}`) : h("span", { class: "label" }, "Prompt"),
+      h("p", { class: "prompt" }, m.prompt))];
 }
 
 function renderVoting() {
   const r = state.round;
-  const voted = !!state.myVote;
-  const parts = [hud(), h("span", { class: "eyebrow" }, `${r.title} · vote`),
-    h("div", { class: "card card--pink" }, h("span", { class: "label" }, r.type === "roast" ? "Roast battle" : "Prompt"), h("p", { class: "prompt" }, r.headline))];
-  if (voted) {
+  const m = state.match;
+  const parts = [hud(), ...matchHead(m, "vote")];
+  if (m.amAuthor) {
+    parts.push(h("div", { class: "card" }, h("span", { class: "eyebrow" }, "Your duel"), h("p", {}, "One of these is yours. Hands off the vote, let the others decide.")),
+      h("ul", { class: "answers" }, m.entries.map((e) => h("li", {}, h("div", { class: `answer ${e.mine ? "sel" : ""}`, style: "cursor:default" }, e.mine ? h("span", { class: "answer__meta" }, h("span"), h("span", { class: "tag tag--pink" }, "yours")) : null, h("span", {}, e.text), e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}`) : null)))),
+      waitingList("Who voted"));
+    return h("section", { class: "screen" }, parts);
+  }
+  if (m.myVote) {
     parts.push(h("div", { class: "locked" }, h("div", { class: "locked__icon" }, "✓"), h("p", { class: "pixel" }, "Vote locked")), waitingList("Who voted"));
     return h("section", { class: "screen" }, parts);
   }
-  parts.push(h("p", { class: "muted" }, r.wildcardCheck ? "Tap your favourite. Tick every answer that nailed its wildcard." : "Tap your favourite. All answers are anonymous."));
+  parts.push(h("p", { class: "muted" }, r.wildcardCheck ? "Tap the better answer. Tick every answer that nailed its wildcard." : "Tap the better answer. It's anonymous."));
   const btn = h("button", { class: "btn", disabled: !ui.vote, onclick: () => send({ t: "vote", eid: ui.vote, checks: [...ui.checks] }) }, "Lock my vote");
-  const list = h("ul", { class: "answers" }, state.entries.map((e) => {
+  const list = h("ul", { class: "answers" }, m.entries.map((e) => {
     const card = h("button", {
-      class: `answer ${e.mine ? "mine" : ""} ${ui.vote === e.eid ? "sel" : ""}`, disabled: e.mine, "aria-pressed": String(ui.vote === e.eid),
+      class: `answer ${ui.vote === e.eid ? "sel" : ""}`, "aria-pressed": String(ui.vote === e.eid),
       onclick: () => { ui.vote = e.eid; list.querySelectorAll(".answer").forEach((a) => { const on = a.dataset.eid === e.eid; a.classList.toggle("sel", on); a.setAttribute("aria-pressed", String(on)); }); btn.disabled = false; },
-    },
-      e.target || e.mine ? h("span", { class: "answer__meta" }, e.target ? h("span", { class: "tag" }, `about ${e.target}`) : h("span"), e.mine ? h("span", { class: "tag tag--pink" }, "yours") : null) : null,
-      h("span", {}, e.text),
-      e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}`) : null,
-    );
+    }, h("span", {}, e.text), e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}`) : null);
     card.dataset.eid = e.eid;
     const li = h("li", { style: "display:grid;gap:6px" }, card);
-    if (r.wildcardCheck && !e.mine) {
+    if (r.wildcardCheck && e.wildcard) {
       const nail = h("button", { class: "nail", "aria-pressed": String(ui.checks.has(e.eid)), onclick: () => {
         ui.checks.has(e.eid) ? ui.checks.delete(e.eid) : ui.checks.add(e.eid);
         nail.setAttribute("aria-pressed", String(ui.checks.has(e.eid)));
@@ -335,37 +363,49 @@ function renderVoting() {
   return h("section", { class: "screen" }, parts);
 }
 
-function board(list = state.players) {
-  const sorted = [...list].sort((a, b) => b.score - a.score);
-  let rank = 0, last = null;
-  return h("ol", { class: "board" }, sorted.map((p, i) => {
-    if (p.score !== last) { rank = i + 1; last = p.score; }
-    return h("li", { class: p.id === state.me ? "me" : "" }, h("span", { class: "rank" }, pad2(rank)), avatar(p), h("span", {}, p.name), h("span", { class: "pts" }, `${p.score}`));
-  }));
-}
-
-function renderResults() {
+function renderReveal() {
   const r = state.round;
+  const m = state.match;
   const sc = state.scoring || {};
-  const res = state.results || [];
-  const parts = [hud(), h("span", { class: "eyebrow" }, `${r.title} · reveal`), h("p", { class: "prompt" }, r.headline)];
-  if (!res.length) parts.push(h("div", { class: "card" }, h("p", {}, "Nobody answered this one. Brutal.")));
-  res.forEach((e, i) => {
+  const parts = [hud(), ...matchHead(m, "reveal")];
+  (m.results || []).forEach((e, i) => {
     const author = state.players.find((p) => p.id === e.authorId) || { name: e.author || "?", color: 7 };
     const badges = [];
-    if (e.winner) badges.push(h("span", { class: "tag tag--pink" }, r.type === "roast" ? `roast champ +${sc.roastWinBonus}` : `round winner +${sc.roundWinBonus}`));
+    if (e.winner) badges.push(h("span", { class: "tag tag--pink" }, r.type === "roast" ? `roast champ +${sc.roastWinBonus}` : `duel won +${sc.roundWinBonus}`));
     if (e.fulfilled) badges.push(h("span", { class: "tag tag--cyan" }, `wildcard nailed +${sc.wildcardBonus}`));
-    parts.push(h("div", { class: `result ${e.winner ? "win" : ""}`, style: `animation-delay:${i * 0.12}s` },
-      e.target ? h("span", { class: "tag", style: "justify-self:start" }, `about ${e.target}`) : null,
+    parts.push(h("div", { class: `result ${e.winner ? "win" : ""}`, style: `animation-delay:${i * 0.15}s` },
       h("p", { class: "result__text" }, e.text),
       e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}`) : null,
       h("div", { class: "result__by" }, avatar(author), h("span", {}, author.name), h("span", { class: "muted", style: "font-weight:400;font-size:13px" }, `${e.votes} vote${e.votes === 1 ? "" : "s"}`), h("span", { class: "result__pts" }, `+${e.points.total}`)),
       badges.length ? h("div", { class: "chips" }, badges) : null,
     ));
   });
-  parts.push(h("span", { class: "label" }, "Leaderboard"), board());
+  if (m.voters === 0) parts.push(h("p", { class: "muted" }, "Nobody voted on this one."));
   return h("section", { class: "screen" }, parts);
 }
+
+function board(list = state.players, showGain = false) {
+  const sorted = [...list].sort((a, b) => b.score - a.score);
+  let rank = 0, last = null;
+  return h("ol", { class: "board" }, sorted.map((p, i) => {
+    if (p.score !== last) { rank = i + 1; last = p.score; }
+    return h("li", { class: p.id === state.me ? "me" : "" }, h("span", { class: "rank" }, pad2(rank)), avatar(p), h("span", {}, p.name),
+      showGain && p.gained ? h("span", { class: "tag tag--pink", style: "margin-left:auto" }, `+${p.gained}`) : null,
+      h("span", { class: "pts", style: showGain && p.gained ? "margin-left:10px" : "" }, `${p.score}`));
+  }));
+}
+
+function renderResults() {
+  const r = state.round;
+  const next = state.rounds[r.index + 1];
+  return h("section", { class: "screen" }, hud(),
+    h("span", { class: "eyebrow" }, `${r.title} · done`),
+    h("h2", { class: "h2" }, "leaderboard"),
+    board(state.players, true),
+    next ? h("p", { class: "pixel muted", style: "text-align:center" }, `next up: ${next.label}`) : h("p", { class: "pixel muted", style: "text-align:center" }, "final scores incoming"),
+  );
+}
+
 
 function confetti() {
   const box = h("div", { class: "confetti", "aria-hidden": "true" });
@@ -407,8 +447,9 @@ function keyFor(s) {
   const r = s.round;
   const base = `${s.phase}:${r?.index ?? "-"}:${s.gameNo}`;
   if (s.phase === "lobby") return base + ":" + JSON.stringify(s.players.map((p) => [p.id, p.connected, p.name])) + s.hostId + (ui.categories?.length || 0);
-  if (s.phase === "writing") return base + `:${!!s.task}:${!!s.mySubmission && !ui.editing}:${s.hostId}`;
-  if (s.phase === "voting") return base + `:${!!s.myVote}:${s.hostId}`;
+  if (s.phase === "writing") return base + `:${(s.tasks || []).filter((t) => t.answer).length}:${(s.tasks || []).length}:${s.hostId}`;
+  if (s.phase === "voting") return base + `:${s.match?.number}:${!!s.match?.myVote}:${s.hostId}`;
+  if (s.phase === "reveal") return base + `:${s.match?.number}:${s.hostId}`;
   return base + ":" + s.hostId;
 }
 
@@ -419,17 +460,18 @@ function render() {
     const prevPhase = screenKey.split(":").slice(0, 2).join(":");
     const newPhase = key.split(":").slice(0, 2).join(":");
     if (prevPhase !== newPhase) {
-      ui.vote = null; ui.checks = new Set();
-      if (state.phase !== "writing") { ui.editing = false; ui.draft = ""; }
-      if (state.phase === "writing" && !prevPhase.startsWith("writing")) { ui.draft = ""; ui.editing = false; }
+      if (state.phase === "writing" && !prevPhase.startsWith("writing")) { ui.drafts = {}; ui.sent = {}; }
     }
+    const prevDuel = screenKey.split(":").slice(0, 4).join(":");
+    if (state.phase === "voting" && prevDuel !== key.split(":").slice(0, 4).join(":")) { ui.vote = null; ui.checks = new Set(); }
     screenKey = key;
     tick.total = state.phaseEndsAt ? Math.max(1, state.phaseEndsAt - (Date.now() + clockOffset)) : 1;
-    const view = { lobby: renderLobby, intro: renderIntro, writing: renderWriting, voting: renderVoting, results: renderResults, final: renderFinal }[state.phase];
+    const view = { lobby: renderLobby, intro: renderIntro, writing: renderWriting, voting: renderVoting, reveal: renderReveal, results: renderResults, final: renderFinal }[state.phase];
     $app.replaceChildren(view());
     if (prevPhase !== newPhase) window.scrollTo({ top: 0 });
     const ta = $app.querySelector("textarea");
-    if (ta && matchMedia("(pointer:fine)").matches) ta.focus();
+    if (ta && (ui.focusNext || matchMedia("(pointer:fine)").matches)) ta.focus();
+    ui.focusNext = false;
   } else {
     // Same screen: only refresh live parts so typing and selections are not interrupted.
     const w = $app.querySelector('[data-dyn="waiting"]');

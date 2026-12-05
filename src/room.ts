@@ -1,13 +1,17 @@
 // Game room: one Durable Object per room code.
-// It is the single source of truth for a game: players, phases, timers, submissions, votes and scores.
+// It is the single source of truth for a game: players, phases, timers, answers, votes and scores.
 // Phases advance automatically on timers (DO alarms) or as soon as everyone is done.
+//
+// Round flow: intro -> writing (each player answers ~3 prompts) -> for every match: voting -> reveal
+// -> results (leaderboard). A match is one prompt answered by 2 (sometimes 3) players; only players who
+// did NOT write an answer for that prompt may vote on it.
 import { DurableObject } from "cloudflare:workers";
 import type { GameContent } from "./content";
-import { MODES, ROUND_TYPES, shuffle, type Task } from "./modes";
+import { MODES, ROUND_TYPES, rid, shuffle, type Match } from "./modes";
 import type { Settings } from "./seed";
 import type { Env } from "./worker";
 
-type Phase = "lobby" | "intro" | "writing" | "voting" | "results" | "final";
+type Phase = "lobby" | "intro" | "writing" | "voting" | "reveal" | "results" | "final";
 
 interface Player {
   id: string;
@@ -23,7 +27,6 @@ interface Entry {
   eid: string;
   authorId: string;
   text: string;
-  targetId?: string;
   wildcard?: string;
 }
 
@@ -35,18 +38,25 @@ interface ResultRow extends Entry {
   points: { votes: number; win: number; wildcard: number; total: number };
 }
 
+interface MatchState extends Match {
+  answers: Record<string, string>; // authorId -> text
+  entries: Entry[];
+  votes: Record<string, string>; // voterId -> eid
+  checks: Record<string, string[]>;
+  results?: ResultRow[];
+  skipped?: boolean;
+}
+
 interface RoundState {
   index: number;
   type: string;
   title: string;
-  headline: string;
   participants: string[];
-  tasks: Record<string, Task>;
-  submissions: Record<string, string>;
-  entries: Entry[];
-  votes: Record<string, string>;
-  checks: Record<string, string[]>;
-  results?: ResultRow[];
+  wildcards: Record<string, string>;
+  matches: MatchState[];
+  current: number; // index into votable matches during voting/reveal
+  order: number[]; // indexes of matches that get voted on, in play order
+  gained: Record<string, number>;
 }
 
 interface RoomState {
@@ -70,12 +80,6 @@ interface RoomState {
 
 const IDLE_TTL_MS = 3 * 60 * 60 * 1000; // rooms vanish 3 hours after the last activity
 const PLAYER_COLORS = 8;
-
-function rid(len = 10): string {
-  const abc = "abcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(len));
-  return Array.from(bytes, (b) => abc[b % abc.length]).join("");
-}
 
 function clean(v: unknown, max: number): string {
   return String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -141,10 +145,9 @@ export class Room extends DurableObject<Env> {
     try { msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw)); } catch { return; }
     const att = (ws.deserializeAttachment() ?? {}) as { pid: string | null };
     const s = this.state;
-    s.lastActivity = Date.now();
 
     if (msg.t === "ping") { ws.send(JSON.stringify({ t: "pong", serverNow: Date.now() })); return; }
-
+    s.lastActivity = Date.now();
     if (msg.t === "join") return this.onJoin(ws, msg);
 
     const pid = att.pid;
@@ -156,7 +159,7 @@ export class Room extends DurableObject<Env> {
         if (!isHost) return this.sendError(ws, "not_host", "Only the host can start.");
         return this.startGame(ws, Array.isArray(msg.categoryIds) ? msg.categoryIds.map(Number).filter(Boolean) : []);
       case "submit":
-        return this.onSubmit(ws, pid, msg.text);
+        return this.onSubmit(ws, pid, String(msg.mid ?? ""), msg.text);
       case "vote":
         return this.onVote(ws, pid, msg.eid, msg.checks);
       case "skip":
@@ -176,6 +179,7 @@ export class Room extends DurableObject<Env> {
         }
         delete s.players[msg.pid];
         await this.save(); this.broadcast();
+        await this.checkAllDone();
         return;
       }
     }
@@ -193,10 +197,7 @@ export class Room extends DurableObject<Env> {
     const stillOpen = this.ctx.getWebSockets().some((o) => o !== ws && o.readyState === WebSocket.OPEN && (o.deserializeAttachment() as any)?.pid === pid);
     if (stillOpen) return;
     s.players[pid].connected = false;
-    if (s.phase === "lobby" && !s.gameNo) {
-      // Nobody has played yet: just drop the player.
-      delete s.players[pid];
-    }
+    if (s.phase === "lobby" && !s.gameNo) delete s.players[pid]; // nobody has played yet: just drop them
     if (s.hostId === pid) s.hostId = this.connectedIds()[0] ?? s.hostId;
     await this.save();
     this.broadcast();
@@ -234,7 +235,7 @@ export class Room extends DurableObject<Env> {
       const used = new Set(Object.values(s.players).map((p) => p.color));
       let color = 0;
       while (used.has(color) && color < PLAYER_COLORS - 1) color++;
-      player = { id: rid(), name, token: rid(24), score: 0, connected: true, joinedAt: Date.now(), color };
+      player = { id: rid(10), name, token: rid(24), score: 0, connected: true, joinedAt: Date.now(), color };
       s.players[player.id] = player;
     }
     if (!s.hostId || !s.players[s.hostId] || !s.players[s.hostId].connected) s.hostId = player.id;
@@ -252,7 +253,6 @@ export class Room extends DurableObject<Env> {
     if (connected.length < content.settings.game.minPlayers) {
       return this.sendError(ws, "too_few", `You need at least ${content.settings.game.minPlayers} players.`);
     }
-    // Drop players who left before this game started.
     for (const p of Object.values(s.players)) {
       if (!p.connected) delete s.players[p.id];
       else p.score = 0;
@@ -267,13 +267,15 @@ export class Room extends DurableObject<Env> {
     await this.nextRound();
   }
 
-  async onSubmit(ws: WebSocket, pid: string, text: unknown) {
+  async onSubmit(ws: WebSocket, pid: string, mid: string, text: unknown) {
     const s = this.state!;
     const r = s.round;
-    if (s.phase !== "writing" || !r || !r.participants.includes(pid)) return;
+    if (s.phase !== "writing" || !r) return;
+    const m = r.matches.find((x) => x.mid === mid);
+    if (!m || !m.authors.includes(pid)) return this.sendError(ws, "bad_prompt", "That prompt isn't yours.");
     const value = clean(text, s.settings!.game.maxAnswerLength);
     if (!value) return this.sendError(ws, "empty", "Write something first.");
-    r.submissions[pid] = value;
+    m.answers[pid] = value;
     await this.save();
     this.broadcast();
     await this.checkAllDone();
@@ -282,15 +284,16 @@ export class Room extends DurableObject<Env> {
   async onVote(ws: WebSocket, pid: string, eid: unknown, checks: unknown) {
     const s = this.state!;
     const r = s.round;
-    if (s.phase !== "voting" || !r) return;
-    if (r.votes[pid]) return this.sendError(ws, "voted", "You already voted.");
-    const entry = r.entries.find((e) => e.eid === eid);
+    const m = r && s.phase === "voting" ? r.matches[r.order[r.current]] : null;
+    if (!m) return;
+    if (m.authors.includes(pid)) return this.sendError(ws, "own_vote", "You wrote an answer for this one, so you can't vote on it.");
+    if (m.votes[pid]) return this.sendError(ws, "voted", "You already voted.");
+    const entry = m.entries.find((e) => e.eid === eid);
     if (!entry) return this.sendError(ws, "bad_vote", "That answer doesn't exist.");
-    if (entry.authorId === pid) return this.sendError(ws, "own_vote", "Nice try. You can't vote for yourself.");
-    r.votes[pid] = entry.eid;
-    if (ROUND_TYPES[r.type].wildcardCheck && Array.isArray(checks)) {
-      const valid = new Set(r.entries.filter((e) => e.authorId !== pid).map((e) => e.eid));
-      r.checks[pid] = [...new Set(checks.map(String))].filter((c) => valid.has(c));
+    m.votes[pid] = entry.eid;
+    if (ROUND_TYPES[r!.type].wildcardCheck && Array.isArray(checks)) {
+      const valid = new Set(m.entries.map((e) => e.eid));
+      m.checks[pid] = [...new Set(checks.map(String))].filter((c) => valid.has(c));
     }
     await this.save();
     this.broadcast();
@@ -303,17 +306,25 @@ export class Room extends DurableObject<Env> {
     return Object.values(s.players).filter((p) => p.connected).sort((a, b) => a.joinedAt - b.joinedAt).map((p) => p.id);
   }
 
+  myMatches(pid: string): MatchState[] {
+    return this.state!.round?.matches.filter((m) => m.authors.includes(pid)) ?? [];
+  }
+
+  eligibleVoters(m: MatchState): string[] {
+    return this.connectedIds().filter((id) => !m.authors.includes(id));
+  }
+
   async checkAllDone() {
     const s = this.state!;
     const r = s.round;
     if (!r) return;
-    const online = new Set(this.connectedIds());
     if (s.phase === "writing") {
-      const waiting = r.participants.filter((id) => online.has(id) && !r.submissions[id]);
-      if (waiting.length === 0) await this.advance();
+      const online = new Set(this.connectedIds());
+      const waiting = r.matches.some((m) => m.authors.some((a) => online.has(a) && !m.answers[a]));
+      if (!waiting) await this.advance();
     } else if (s.phase === "voting") {
-      const waiting = [...online].filter((id) => !r.votes[id] && r.entries.some((e) => e.authorId !== id));
-      if (waiting.length === 0) await this.advance();
+      const m = r.matches[r.order[r.current]];
+      if (m && this.eligibleVoters(m).every((id) => m.votes[id])) await this.advance();
     }
   }
 
@@ -340,12 +351,16 @@ export class Room extends DurableObject<Env> {
     const names = Object.fromEntries(Object.values(s.players).map((p) => [p.id, p.name]));
     const usedPromptIds = new Set(s.usedPromptIds);
     const usedWildcardIds = new Set(s.usedWildcardIds);
-    const setup = rt.setup({ playerIds: participants, names, content: s.content!, usedPromptIds, usedWildcardIds });
+    const setup = rt.setup({
+      playerIds: participants, names, content: s.content!, usedPromptIds, usedWildcardIds,
+      promptsPerPlayer: Math.max(1, s.settings!.game.promptsPerPlayer || 3),
+    });
     s.usedPromptIds = [...usedPromptIds];
     s.usedWildcardIds = [...usedWildcardIds];
     s.round = {
-      index: s.roundIndex, type: def.type, title: def.title, headline: setup.headline, participants,
-      tasks: setup.tasks, submissions: {}, entries: [], votes: {}, checks: {},
+      index: s.roundIndex, type: def.type, title: def.title, participants, wildcards: setup.wildcards,
+      matches: setup.matches.map((m) => ({ ...m, answers: {}, entries: [], votes: {}, checks: {} })),
+      current: 0, order: [], gained: {},
     };
     this.setPhase("intro", s.settings!.timers.introSeconds);
     await this.save();
@@ -361,25 +376,31 @@ export class Room extends DurableObject<Env> {
         this.setPhase("writing", t![ROUND_TYPES[r!.type].writingTimer]);
         break;
       case "writing": {
-        const rt = ROUND_TYPES[r!.type];
-        r!.entries = shuffle(
-          Object.entries(r!.submissions).map(([authorId, text]) => ({
-            eid: rid(8), authorId, text,
-            targetId: r!.tasks[authorId]?.targetId,
-            wildcard: rt.revealWildcardsInVoting ? r!.tasks[authorId]?.wildcard : undefined,
-          })),
-        );
-        if (r!.entries.length < 2) {
-          this.score();
-          this.setPhase("results", t!.resultsSeconds);
-        } else {
-          this.setPhase("voting", t!.votingSeconds);
-        }
+        // Build anonymous entries. A match needs 2+ answers and at least one possible voter.
+        r!.order = [];
+        r!.matches.forEach((m, i) => {
+          m.entries = shuffle(Object.entries(m.answers).map(([authorId, text]) => ({
+            eid: rid(), authorId, text, wildcard: r!.wildcards[authorId],
+          })));
+          if (m.entries.length >= 2 && this.eligibleVoters(m).length > 0) r!.order.push(i);
+          else m.skipped = true;
+        });
+        r!.current = 0;
+        if (r!.order.length) this.setPhase("voting", t!.votingSeconds);
+        else this.setPhase("results", t!.resultsSeconds);
         break;
       }
       case "voting":
-        this.score();
-        this.setPhase("results", t!.resultsSeconds);
+        this.scoreMatch(r!.matches[r!.order[r!.current]]);
+        this.setPhase("reveal", t!.revealSeconds);
+        break;
+      case "reveal":
+        if (r!.current + 1 < r!.order.length) {
+          r!.current += 1;
+          this.setPhase("voting", t!.votingSeconds);
+        } else {
+          this.setPhase("results", t!.resultsSeconds);
+        }
         break;
       case "results":
         await this.nextRound();
@@ -391,24 +412,23 @@ export class Room extends DurableObject<Env> {
     this.broadcast();
   }
 
-  // Server-side scoring. All values come from the configurable settings.
-  score() {
+  // Server-side scoring for one match. All values come from the configurable settings.
+  scoreMatch(m: MatchState) {
     const s = this.state!;
     const r = s.round!;
     const rt = ROUND_TYPES[r.type];
     const sc = s.settings!.scoring;
     const voteCount: Record<string, number> = {};
-    for (const eid of Object.values(r.votes)) voteCount[eid] = (voteCount[eid] ?? 0) + 1;
+    for (const eid of Object.values(m.votes)) voteCount[eid] = (voteCount[eid] ?? 0) + 1;
     const max = Math.max(0, ...Object.values(voteCount));
-    const voters = Object.keys(r.votes);
-    r.results = r.entries.map((e) => {
+    const judges = Object.keys(m.votes).length;
+    m.results = m.entries.map((e) => {
       const votes = voteCount[e.eid] ?? 0;
       const winner = max > 0 && votes === max;
       let checks = 0;
       let fulfilled = false;
-      if (rt.wildcardCheck) {
-        checks = Object.values(r.checks).filter((list) => list.includes(e.eid)).length;
-        const judges = voters.filter((v) => v !== e.authorId).length;
+      if (rt.wildcardCheck && e.wildcard) {
+        checks = Object.values(m.checks).filter((list) => list.includes(e.eid)).length;
         fulfilled = judges > 0 && checks >= Math.max(1, Math.ceil(judges / 2));
       }
       const points = {
@@ -420,6 +440,7 @@ export class Room extends DurableObject<Env> {
       points.total = points.votes + points.win + points.wildcard;
       const p = s.players[e.authorId];
       if (p) p.score += points.total;
+      r.gained[e.authorId] = (r.gained[e.authorId] ?? 0) + points.total;
       return { ...e, votes, checks, fulfilled, winner, points };
     }).sort((a, b) => b.points.total - a.points.total || b.votes - a.votes);
   }
@@ -447,13 +468,23 @@ export class Room extends DurableObject<Env> {
     const mode = MODES[s.modeId];
     const name = (id?: string) => (id ? s.players[id]?.name ?? "someone" : undefined);
     const rt = r ? ROUND_TYPES[r.type] : null;
+    const cur = r && (s.phase === "voting" || s.phase === "reveal") ? r.matches[r.order[r.current]] : null;
+
+    const done = (id: string) => {
+      if (!r) return false;
+      if (s.phase === "writing") return this.myMatches(id).every((m) => m.answers[id]);
+      if (s.phase === "voting" && cur) return !!cur.votes[id];
+      return false;
+    };
 
     const players = Object.values(s.players)
       .sort((a, b) => a.joinedAt - b.joinedAt)
       .map((p) => ({
         id: p.id, name: p.name, score: p.score, connected: p.connected, color: p.color,
         playing: !!r?.participants.includes(p.id),
-        done: s.phase === "writing" ? !!r?.submissions[p.id] : s.phase === "voting" ? !!r?.votes[p.id] : false,
+        author: !!cur?.authors.includes(p.id),
+        done: done(p.id),
+        gained: r?.gained[p.id] ?? 0,
       }));
 
     const out: any = {
@@ -469,25 +500,33 @@ export class Room extends DurableObject<Env> {
       totalRounds: mode.rounds.length,
       rounds: mode.rounds.map((d) => ({ title: d.title, label: ROUND_TYPES[d.type].label })),
       maxAnswerLength: s.settings?.game.maxAnswerLength ?? 140,
+      promptsPerPlayer: s.settings?.game.promptsPerPlayer ?? 3,
       scoring: s.settings?.scoring ?? null,
     };
 
     if (r && rt) {
-      out.round = { index: r.index, type: r.type, title: r.title, label: rt.label, rules: rt.rules, headline: r.headline, wildcardCheck: !!rt.wildcardCheck };
-      const task = r.tasks[pid];
-      if (task) out.task = { prompt: task.prompt, wildcard: task.wildcard, target: name(task.targetId) };
-      out.mySubmission = r.submissions[pid] ?? null;
-      if (s.phase === "voting") {
-        out.entries = r.entries.map((e) => ({
-          eid: e.eid, text: e.text, mine: e.authorId === pid, target: name(e.targetId), wildcard: e.wildcard,
-        }));
-        out.myVote = r.votes[pid] ?? null;
-      }
-      if (s.phase === "results" && r.results) {
-        out.results = r.results.map((e) => ({
-          eid: e.eid, text: e.text, author: name(e.authorId), authorId: e.authorId, target: name(e.targetId), wildcard: e.wildcard,
-          votes: e.votes, checks: e.checks, fulfilled: e.fulfilled, winner: e.winner, points: e.points,
-        }));
+      out.round = { index: r.index, type: r.type, title: r.title, label: rt.label, rules: rt.rules, wildcardCheck: !!rt.wildcardCheck };
+      out.wildcard = r.wildcards[pid] ?? null;
+      out.tasks = this.myMatches(pid).map((m) => ({ mid: m.mid, prompt: m.prompt, target: name(m.targetId), answer: m.answers[pid] ?? null }));
+      if (cur) {
+        const amAuthor = cur.authors.includes(pid);
+        out.match = {
+          number: r.current + 1,
+          total: r.order.length,
+          prompt: cur.prompt,
+          target: name(cur.targetId),
+          amAuthor,
+          myVote: cur.votes[pid] ?? null,
+        };
+        if (s.phase === "voting") {
+          out.match.entries = cur.entries.map((e) => ({ eid: e.eid, text: e.text, wildcard: e.wildcard, mine: e.authorId === pid }));
+        } else if (cur.results) {
+          out.match.results = cur.results.map((e) => ({
+            eid: e.eid, text: e.text, author: name(e.authorId), authorId: e.authorId, wildcard: e.wildcard,
+            votes: e.votes, checks: e.checks, fulfilled: e.fulfilled, winner: e.winner, points: e.points,
+          }));
+          out.match.voters = Object.keys(cur.votes).length;
+        }
       }
     }
     return out;

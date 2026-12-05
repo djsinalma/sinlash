@@ -1,102 +1,102 @@
-// Simulates a full 4-round sinlash game against a running server (wrangler dev).
-// Usage: node scripts/simulate.mjs [baseUrl] [adminToken]
+// Plays full 4-round sinlash games against a running server (wrangler dev) and checks the rules.
+// Usage: node scripts/simulate.mjs [baseUrl] [adminToken] [playerCounts, e.g. 3,4,5]
 const BASE = process.argv[2] || "http://127.0.0.1:8787";
 const ADMIN = process.argv[3] || "dev-admin";
+const COUNTS = (process.argv[4] || "3,4,5").split(",").map(Number);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const assert = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } else console.log("ok  ", m); };
+let restore = null;
+const assert = async (c, m) => { if (!c) { console.error("FAIL:", m); if (restore) await restore(); process.exit(1); } else console.log("ok  ", m); };
 
 const admin = (method, path, body) => fetch(`${BASE}/api/admin/${path}`, { method, headers: { authorization: `Bearer ${ADMIN}`, "content-type": "application/json" }, body: body && JSON.stringify(body) }).then((r) => r.json());
 const original = (await admin("GET", "content")).settings;
-assert(original.scoring, "admin API works with token");
-const bad = await fetch(`${BASE}/api/admin/content`, { headers: { authorization: "Bearer nope" } });
-assert(bad.status === 401, "admin API rejects wrong token");
-await admin("PUT", "settings", { ...original, timers: { introSeconds: 1, writingSeconds: 4, roastWritingSeconds: 4, votingSeconds: 4, resultsSeconds: 1 } });
+assert(original.scoring && original.game.promptsPerPlayer === 3, "admin API works, 3 prompts per player configured");
+assert((await fetch(`${BASE}/api/admin/content`, { headers: { authorization: "Bearer nope" } })).status === 401, "admin API rejects wrong token");
+restore = () => admin("PUT", "settings", original);
+await admin("PUT", "settings", { ...original, timers: { ...original.timers, introSeconds: 1, writingSeconds: 3, roastWritingSeconds: 3, votingSeconds: 3, revealSeconds: 1, resultsSeconds: 1 } });
 
-const { code } = await fetch(`${BASE}/api/rooms`, { method: "POST" }).then((r) => r.json());
-assert(/^[A-Z]{4}$/.test(code), `room created ${code}`);
-
-function player(name) {
-  const p = { name, state: null, errors: [], ws: new WebSocket(`${BASE.replace("http", "ws")}/api/rooms/${code}/ws`) };
-  p.ready = new Promise((res) => {
-    p.ws.onopen = () => p.ws.send(JSON.stringify({ t: "join", name }));
-    p.ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.t === "welcome") { p.pid = m.pid; res(); }
-      if (m.t === "state") p.state = m;
-      if (m.t === "error") p.errors.push(m.code);
-    };
+async function game(N) {
+  console.log(`\n===== ${N} players =====`);
+  const { code } = await fetch(`${BASE}/api/rooms`, { method: "POST" }).then((r) => r.json());
+  const names = ["Kim", "Lou", "Max", "Rae", "Ida", "Jo", "Ana"].slice(0, N);
+  const players = names.map((name) => {
+    const p = { name, state: null, errors: [], ws: new WebSocket(`${BASE.replace("http", "ws")}/api/rooms/${code}/ws`) };
+    p.ready = new Promise((res) => {
+      p.ws.onopen = () => p.ws.send(JSON.stringify({ t: "join", name }));
+      p.ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "welcome") { p.pid = m.pid; res(); } if (m.t === "state") p.state = m; if (m.t === "error") p.errors.push(m.code); };
+    });
+    p.send = (m) => p.ws.send(JSON.stringify(m));
+    return p;
   });
-  p.send = (m) => p.ws.send(JSON.stringify(m));
-  return p;
-}
-const players = ["Kim", "Lou", "Max", "Rae"].map(player);
-await Promise.all(players.map((p) => p.ready));
-await sleep(300);
-const [host] = players;
-assert(host.state.hostId === host.pid, "first player is host");
-players[1].send({ t: "start" });
-await sleep(200);
-assert(players[1].errors.includes("not_host"), "non-host cannot start");
-host.send({ t: "start" });
-const waitPhase = async (phase, round) => {
-  for (let i = 0; i < 200; i++) { if (host.state?.phase === phase && (round == null || host.state.round?.index === round)) return; await sleep(50); }
-  throw new Error(`timeout waiting for ${phase} r${round} (now ${host.state?.phase} r${host.state?.round?.index})`);
-};
+  await Promise.all(players.map((p) => p.ready));
+  await sleep(300);
+  const host = players[0];
+  host.send({ t: "start" });
+  const wait = async (pred, what) => { for (let i = 0; i < 400; i++) { if (pred(host.state)) return; await sleep(25); } throw new Error("timeout " + what + " now " + host.state?.phase); };
+  const byPid = Object.fromEntries(players.map((p) => [p.pid, p]));
+  const earned = Object.fromEntries(players.map((p) => [p.pid, 0]));
 
-let expected = Object.fromEntries(players.map((p) => [p.pid, 0]));
-for (let r = 0; r < 4; r++) {
-  await waitPhase("intro", r);
-  console.log(`--- ${host.state.round.title}`);
-  await waitPhase("writing", r);
-  const type = host.state.round.type;
-  if (type === "wildcard") {
-    const wilds = players.map((p) => p.state.task.wildcard);
-    assert(wilds.every(Boolean), "every player has a secret wildcard");
-    assert(!JSON.stringify(players[0].state).includes(wilds[1]) || wilds[0] === wilds[1], "a player can't see another player's wildcard");
-  }
-  if (type === "roast") {
-    const targets = players.map((p) => p.state.task.target);
-    assert(players.every((p) => p.state.task.target !== p.name), "nobody roasts themselves");
-    assert(new Set(targets).size === players.length, "every player is targeted exactly once");
-  }
-  // In round 2, Rae doesn't answer: the writing timer must move on by itself.
-  const writers = r === 1 ? players.slice(0, 3) : players;
-  writers.forEach((p, i) => p.send({ t: "submit", text: `${p.name} answer r${r + 1}` }));
-  await waitPhase("voting", r);
-  assert(host.state.entries.length === writers.length, `voting shows ${writers.length} anonymous answers`);
-  assert(!JSON.stringify(host.state.entries).includes(players[1].pid), "entries carry no author ids");
-  // Everyone votes for Kim's answer except Kim, who votes for Lou. Kim also tries to vote for herself.
-  const entryOf = (p, name) => p.state.entries.find((e) => e.text.startsWith(name));
-  const kimOwn = entryOf(host, "Kim");
-  assert(kimOwn.mine, "own answer is flagged as mine");
-  host.send({ t: "vote", eid: kimOwn.eid });
-  await sleep(150);
-  assert(host.errors.includes("own_vote"), "self-vote is rejected server-side");
-  host.send({ t: "vote", eid: entryOf(host, "Lou").eid, checks: [entryOf(host, "Lou").eid] });
-  for (const p of players.slice(1)) {
-    const kim = entryOf(p, "Kim");
-    p.send({ t: "vote", eid: kim.eid, checks: type === "wildcard" ? [kim.eid] : [] });
-  }
-  await waitPhase("results", r);
-  const sc = host.state.scoring;
-  const res = host.state.results;
-  const kim = res.find((x) => x.author === "Kim"), lou = res.find((x) => x.author === "Lou");
-  const win = type === "roast" ? sc.roastWinBonus : sc.roundWinBonus;
-  let kimPts = 3 * sc.pointsPerVote + win + (type === "wildcard" ? sc.wildcardBonus : 0);
-  let louPts = 1 * sc.pointsPerVote;
-  assert(kim.points.total === kimPts, `Kim scores ${kimPts} (votes + win${type === "wildcard" ? " + wildcard" : ""})`);
-  assert(lou.points.total === louPts && !lou.fulfilled, `Lou scores ${louPts}, wildcard not confirmed by majority`);
-  expected[players[0].pid] += kimPts; expected[players[1].pid] += louPts;
-}
-await waitPhase("final");
-const scores = Object.fromEntries(host.state.players.map((p) => [p.id, p.score]));
-assert(Object.keys(expected).every((k) => scores[k] === expected[k]), `final leaderboard matches: ${host.state.players.map((p) => `${p.name} ${p.score}`).join(", ")}`);
+  for (let r = 0; r < 4; r++) {
+    await wait((s) => s.phase === "writing" && s.round?.index === r, "writing");
+    await sleep(80);
+    const type = host.state.round.type;
+    const counts = players.map((p) => p.state.tasks.length);
+    const total = counts.reduce((a, b) => a + b, 0);
+    assert(counts.every((c) => c === 3 || (c === 2 && N < 5)) && counts.filter((c) => c === 2).length <= 1, `R${r + 1} ${type}: every player gets 3 prompts (${counts.join(",")})`);
+    // Each prompt (mid) is shared by 2-3 authors, never the same player twice.
+    const authorsOf = {};
+    players.forEach((p) => p.state.tasks.forEach((t) => (authorsOf[t.mid] ??= []).push(p.pid)));
+    assert(Object.values(authorsOf).every((a) => a.length >= 2 && a.length <= 3 && new Set(a).size === a.length), `R${r + 1}: every prompt is a duel between different players (${Object.keys(authorsOf).length} duels)`);
+    if (type === "roast") assert(players.every((p) => p.state.tasks.every((t) => t.target && t.target !== p.name)), `R${r + 1}: nobody roasts themselves`);
+    if (type === "wildcard") assert(players.every((p) => p.state.wildcard) && !JSON.stringify(host.state).includes(players[1].state.wildcard) || players[0].state.wildcard === players[1].state.wildcard, `R${r + 1}: secret wildcards, not visible to others`);
+    const bad = players[1];
+    bad.send({ t: "submit", mid: players[0].state.tasks.find((t) => !authorsOf[t.mid].includes(bad.pid))?.mid ?? "nope", text: "sneaky" });
+    await sleep(100);
+    assert(bad.errors.includes("bad_prompt"), `R${r + 1}: can't answer someone else's prompt`);
+    // Round 2: the last player skips their last prompt, so the writing timer has to end the phase.
+    for (const p of players) {
+      const tasks = p.state.tasks;
+      const skipLast = r === 1 && p === players[N - 1];
+      for (let i = 0; i < tasks.length - (skipLast ? 1 : 0); i++) p.send({ t: "submit", mid: tasks[i].mid, text: `${p.name}#${r + 1}.${i + 1}` });
+    }
 
-// Reconnect: a new socket with the same pid/token takes over the same player.
-host.send({ t: "again" });
-await waitPhase("lobby");
-assert(host.state.players.length === 4, "rematch lobby keeps everyone");
-await admin("PUT", "settings", original);
-players.forEach((p) => p.ws.close());
-console.log("ALL GOOD");
+    let duels = 0;
+    while (true) {
+      await wait((s) => (s.phase === "voting" || s.phase === "results") && (s.phase === "results" || s.match), "voting/results");
+      if (host.state.phase === "results") break;
+      const number = host.state.match.number;
+      duels++;
+      const authors = players.filter((p) => p.state.match.amAuthor);
+      const voters = players.filter((p) => !p.state.match.amAuthor);
+      assert(authors.length >= 2 && voters.length >= 1, `R${r + 1} duel ${number}: ${authors.map((a) => a.name).join(" vs ")}, ${voters.length} voter(s)`);
+      // An author tries to vote on their own duel: rejected.
+      const a0 = authors[0];
+      a0.send({ t: "vote", eid: a0.state.match.entries.find((e) => !e.mine).eid });
+      await sleep(60);
+      assert(a0.errors.includes("own_vote"), `R${r + 1} duel ${number}: author can't vote on own duel`);
+      a0.errors.length = 0;
+      // Every voter votes for the first entry and ticks it as wildcard nailed.
+      const pick = voters[0].state.match.entries[0];
+      for (const v of voters) v.send({ t: "vote", eid: pick.eid, checks: [pick.eid] });
+      await wait((s) => s.phase === "reveal" && s.match.number === number, "reveal");
+      const res = host.state.match.results;
+      const sc = host.state.scoring;
+      const win = res.find((x) => x.eid === pick.eid);
+      const bonus = type === "roast" ? sc.roastWinBonus : sc.roundWinBonus;
+      const expectWin = voters.length * sc.pointsPerVote + bonus + (type === "wildcard" ? sc.wildcardBonus : 0);
+      assert(win.votes === voters.length && win.points.total === expectWin && res.filter((x) => x !== win).every((x) => x.points.total === 0), `R${r + 1} duel ${number}: ${win.author} +${expectWin}, others +0`);
+      for (const x of res) earned[x.authorId] += x.points.total;
+      await wait((s) => s.phase !== "reveal" || s.match.number !== number, "next");
+    }
+    const expectedDuels = Object.values(authorsOf).filter((a) => !(r === 1 && a.includes(players[N - 1].pid) && players[N - 1].state.tasks.at(-1)?.mid === Object.keys(authorsOf).find((k) => authorsOf[k] === a) && a.length === 2)).length;
+    assert(duels === expectedDuels, `R${r + 1}: ${duels} duels voted (unanswered duel skipped in round 2)`);
+  }
+  await wait((s) => s.phase === "final", "final");
+  const ok = host.state.players.every((p) => p.score === earned[p.id]);
+  assert(ok, `final scores match server reveals: ${host.state.players.map((p) => `${p.name} ${p.score}`).join(", ")}`);
+  players.forEach((p) => p.ws.close());
+}
+
+try { for (const n of COUNTS) await game(n); }
+finally { await admin("PUT", "settings", original); }
+console.log("\nALL GOOD");
 process.exit(0);

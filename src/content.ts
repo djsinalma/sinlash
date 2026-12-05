@@ -92,6 +92,18 @@ export class Content extends DurableObject<Env> {
         this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '2')");
       });
     }
+    if (v < 3) {
+      // 3 prompts per player and voting match by match: new timer defaults, unless they were customised.
+      const cur = this.getSettings() as any;
+      const t = cur.timers;
+      if (t.writingSeconds === 75) t.writingSeconds = 60;
+      if (t.roastWritingSeconds === 90) t.roastWritingSeconds = 75;
+      if (t.votingSeconds === 40) t.votingSeconds = 20;
+      if (t.resultsSeconds === 12) t.resultsSeconds = 10;
+      this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('game', ?)", JSON.stringify(cur));
+      this.sql.exec("UPDATE categories SET name = 'Main Character Energy · Intro Game' WHERE slug = 'main-character-energy' AND name = 'Main Character Energy'");
+      this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('content_v', '3')");
+    }
   }
 
   seed() {

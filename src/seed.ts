@@ -159,15 +159,17 @@ export const DEFAULT_SETTINGS = {
   },
   timers: {
     introSeconds: 5,
-    writingSeconds: 75,
-    roastWritingSeconds: 90,
-    votingSeconds: 40,
-    resultsSeconds: 12,
+    writingSeconds: 60,
+    roastWritingSeconds: 75,
+    votingSeconds: 20,
+    revealSeconds: 6,
+    resultsSeconds: 10,
   },
   game: {
     minPlayers: 3,
     maxPlayers: 10,
     maxAnswerLength: 140,
+    promptsPerPlayer: 3,
   },
 };
 
