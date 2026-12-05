@@ -11,6 +11,7 @@ import { MODES, ROUND_TYPES, rid, shuffle, type Match } from "./modes";
 import type { Settings } from "./seed";
 import type { Env } from "./worker";
 import { AVATARS, AVATAR_IDS } from "./avatars";
+import { BUILD } from "./build";
 
 type Phase = "lobby" | "intro" | "writing" | "voting" | "reveal" | "results" | "final";
 
@@ -62,6 +63,7 @@ interface RoundState {
 }
 
 interface RoomState {
+  build?: string;
   code: string;
   createdAt: number;
   lastActivity: number;
@@ -94,6 +96,16 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<RoomState>("state")) ?? null;
+      const s = this.state;
+      if (s && s.build !== BUILD) {
+        // Room from an older version: keep the code and the players, drop any game in progress.
+        s.build = BUILD;
+        s.phase = "lobby"; s.phaseEndsAt = null; s.round = null; s.roundIndex = -1; s.settings = null; s.content = null;
+        const ids = AVATARS.map((a) => a.id);
+        for (const p of Object.values(s.players ?? {})) { if (!p.avatar || !AVATAR_IDS.has(p.avatar)) p.avatar = shuffle(ids)[0]; p.score = 0; }
+        s.categoryIds = s.categoryIds ?? [];
+        await ctx.storage.put("state", s);
+      }
     });
   }
 
@@ -115,7 +127,7 @@ export class Room extends DurableObject<Env> {
     if (this.state && Date.now() - this.state.lastActivity < IDLE_TTL_MS) return false;
     const now = Date.now();
     this.state = {
-      code, createdAt: now, lastActivity: now, phase: "lobby", phaseEndsAt: null, hostId: null, players: {},
+      build: BUILD, code, createdAt: now, lastActivity: now, phase: "lobby", phaseEndsAt: null, hostId: null, players: {},
       modeId: "standard", roundIndex: -1, round: null, settings: null, content: null,
       usedPromptIds: [], usedWildcardIds: [], categoryIds: [], gameNo: 0,
     };
@@ -142,6 +154,12 @@ export class Room extends DurableObject<Env> {
 
   // ---- WebSocket handlers (hibernation API) ---------------------------------
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // A crash here would reset the whole room and drop every player, so errors are caught and logged.
+    try { await this.handleMessage(ws, raw); }
+    catch (e: any) { console.error("room message failed", this.state?.code, e?.stack || e); try { this.sendError(ws, "server", "Something glitched. Try again."); } catch {} }
+  }
+
+  async handleMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (!this.state) return;
     let msg: any;
     try { msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw)); } catch { return; }
@@ -197,8 +215,8 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  async webSocketClose(ws: WebSocket) { await this.onDisconnect(ws); }
-  async webSocketError(ws: WebSocket) { await this.onDisconnect(ws); }
+  async webSocketClose(ws: WebSocket) { try { await this.onDisconnect(ws); } catch (e: any) { console.error("close failed", e?.stack || e); } }
+  async webSocketError(ws: WebSocket) { try { await this.onDisconnect(ws); } catch (e: any) { console.error("error handler failed", e?.stack || e); } }
 
   async onDisconnect(ws: WebSocket) {
     const s = this.state;
@@ -217,6 +235,15 @@ export class Room extends DurableObject<Env> {
   }
 
   async alarm() {
+    try { await this.onAlarm(); }
+    catch (e: any) {
+      console.error("room alarm failed", this.state?.code, e?.stack || e);
+      // Don't get stuck: retry the step in a few seconds.
+      if (this.state?.phaseEndsAt) { this.state.phaseEndsAt = Date.now() + 3000; await this.save(); }
+    }
+  }
+
+  async onAlarm() {
     const s = this.state;
     if (!s) return;
     const now = Date.now();
@@ -255,7 +282,7 @@ export class Room extends DurableObject<Env> {
     }
     if (!s.hostId || !s.players[s.hostId] || !s.players[s.hostId].connected) s.hostId = player.id;
     ws.serializeAttachment({ pid: player.id });
-    ws.send(JSON.stringify({ t: "welcome", pid: player.id, token: player.token, code: s.code }));
+    ws.send(JSON.stringify({ t: "welcome", pid: player.id, token: player.token, code: s.code, build: BUILD }));
     await this.save();
     this.broadcast();
   }
@@ -504,6 +531,7 @@ export class Room extends DurableObject<Env> {
 
     const out: any = {
       t: "state",
+      build: BUILD,
       serverNow: Date.now(),
       code: s.code,
       me: pid,

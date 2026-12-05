@@ -1,6 +1,9 @@
 // sinlash client. Vanilla JS, no build step. All game logic lives on the server;
 // this file only renders state and sends player actions.
 
+// Must match src/build.ts. A different server build makes the page reload itself.
+const BUILD = "2026-12-05.1";
+
 const $app = document.getElementById("app");
 const $toast = document.getElementById("toast");
 const params = new URLSearchParams(location.search);
@@ -94,6 +97,7 @@ function send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); els
 function connect() {
   wantSocket = true;
   clearTimeout(retryTimer);
+  if (ws && ws.readyState <= 1) { ws.onclose = null; ws.close(); }
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/api/rooms/${session.code}/ws`);
   ws.onopen = () => {
@@ -102,6 +106,11 @@ function connect() {
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
+    if (msg.build && msg.build !== BUILD) {
+      // Old page open in a tab: reload once to get the current game.
+      const key = "sinlash:reloaded:" + msg.build;
+      if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); location.reload(); return; }
+    }
     if (msg.t === "welcome") { session.pid = msg.pid; session.token = msg.token; saveSession(); }
     else if (msg.t === "state") {
       clockOffset = msg.serverNow - Date.now();
@@ -552,4 +561,7 @@ const bootCode = (params.get("room") || "").toUpperCase();
 const saved = bootCode && loadSession(bootCode);
 if (saved?.pid) { session = saved; connect(); } else renderHome();
 setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: "ping" })); }, 25000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && session && ws?.readyState !== 1 && wantSocket) connect(); });
+// Back on the tab: reconnect only if the socket is really gone (not while it is still connecting).
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && session && wantSocket && (!ws || ws.readyState >= 2)) { retry = 0; connect(); }
+});

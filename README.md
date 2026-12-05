@@ -38,3 +38,9 @@ Every push to `main` redeploys.
 
 The Shopify theme has a `page.games` template (section "SA · Games arcade"). Paste the worker URL into the
 sinlash game block. The theme passes `?share=<shop page>` so invite links point to the shop.
+
+## Releasing
+
+Bump `BUILD` in `src/build.ts`, `public/app.js` and the `?v=` in `public/index.html` (same value) on every
+release that changes the client or the room state. Open tabs then reload themselves, and rooms from an older
+build reset to their lobby instead of crashing. `node scripts/upgrade-test.mjs` checks that path locally.
