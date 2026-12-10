@@ -49,3 +49,13 @@ sinlash game block. The theme passes `?share=<shop page>` so invite links point 
 Bump `BUILD` in `src/build.ts`, `public/app.js` and the `?v=` in `public/index.html` (same value) on every
 release that changes the client or the room state. Open tabs then reload themselves, and rooms from an older
 build reset to their lobby instead of crashing. `node scripts/upgrade-test.mjs` checks that path locally.
+
+## Sin Alma Radio, sound effects and haptics
+
+- `public/fx.js` + `public/fx.css` (identical in all three games): Sin Alma Radio (Phil's releases on shuffle with
+  crossfades, previous/next, track title on the big screen), synthesized pixel sound effects, vibration, scratch
+  card and swipe card. Sound button bottom corner; keys on the TV: M mute, N next track, B previous track.
+- The big screen (Presentation Mode) plays the radio by default; phones only play effects unless turned up.
+- Playlist: `public/audio/radio.json`, files in `public/audio/radio/` (AAC 128k .m4a, levelled with `gain`).
+  The other two games load the playlist from this Worker, so a new release only has to be added here.
+  `src/worker.ts` serves `/audio/radio/*` with byte ranges (Safari needs them) and CORS.

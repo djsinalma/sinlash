@@ -1,0 +1,126 @@
+{
+  "_help": "Sin Alma Radio: the playlist all three games shuffle through. Add a release: encode it to AAC 128k .m4a (ffmpeg -i in.wav -map 0:a -map_metadata -1 -c:a aac -b:a 128k -movflags +faststart radio/<id>-v1.m4a), add an entry here. gain levels tracks to about -8.3 LUFS. Hosted by sinlash; NHIES and SIN & TONIC load this file from the sinlash URL.",
+  "station": "Sin Alma Radio",
+  "tracks": [
+    {
+      "id": "rhythm-of-attraction",
+      "title": "rhythm of attraction",
+      "artist": "Sin Alma",
+      "src": "radio/rhythm-of-attraction-v1.m4a",
+      "duration": 435,
+      "gain": 1.0
+    },
+    {
+      "id": "br3ak-a-boundary",
+      "title": "br3ak a boundary",
+      "artist": "Sin Alma",
+      "src": "radio/br3ak-a-boundary-v1.m4a",
+      "duration": 316,
+      "gain": 0.99
+    },
+    {
+      "id": "me-tienes-loco",
+      "title": "me tienes loco",
+      "artist": "Sin Alma, Phil Overlay",
+      "src": "radio/me-tienes-loco-v1.m4a",
+      "duration": 455,
+      "gain": 1.0
+    },
+    {
+      "id": "hips-dibs-baddies",
+      "title": "hips, dibs & baddies",
+      "artist": "Sin Alma",
+      "src": "radio/hips-dibs-baddies-v1.m4a",
+      "duration": 327,
+      "gain": 0.84
+    },
+    {
+      "id": "black-battle-boots",
+      "title": "black battle boots (club mix)",
+      "artist": "Sin Alma",
+      "src": "radio/black-battle-boots-v1.m4a",
+      "duration": 380,
+      "gain": 0.88
+    },
+    {
+      "id": "sisy-sunrises",
+      "title": "sisy sunrises (club mix)",
+      "artist": "Sin Alma",
+      "src": "radio/sisy-sunrises-v1.m4a",
+      "duration": 321,
+      "gain": 0.89
+    },
+    {
+      "id": "a-deal-with-god",
+      "title": "a deal with god (youtube edit)",
+      "artist": "Sin Alma",
+      "src": "radio/a-deal-with-god-v1.m4a",
+      "duration": 202,
+      "gain": 0.92
+    },
+    {
+      "id": "mind-slayer",
+      "title": "mind slayer",
+      "artist": "Sin Alma",
+      "src": "radio/mind-slayer-v1.m4a",
+      "duration": 302,
+      "gain": 0.92
+    },
+    {
+      "id": "hombres-del-mar",
+      "title": "hombres del mar",
+      "artist": "Sin Alma",
+      "src": "radio/hombres-del-mar-v1.m4a",
+      "duration": 264,
+      "gain": 0.76
+    },
+    {
+      "id": "such-a-vibe",
+      "title": "such a vibe",
+      "artist": "Sin Alma",
+      "src": "radio/such-a-vibe-v1.m4a",
+      "duration": 178,
+      "gain": 0.92
+    },
+    {
+      "id": "afterparty-in-the-u8",
+      "title": "afterparty in the u8 (club mix)",
+      "artist": "Sin Alma",
+      "src": "radio/afterparty-in-the-u8-v1.m4a",
+      "duration": 391,
+      "gain": 0.91
+    },
+    {
+      "id": "brat-tamer",
+      "title": "brat tamer",
+      "artist": "Sin Alma",
+      "src": "radio/brat-tamer-v1.m4a",
+      "duration": 319,
+      "gain": 0.98
+    },
+    {
+      "id": "hypnotika",
+      "title": "hypnotika",
+      "artist": "Sin Alma",
+      "src": "radio/hypnotika-v1.m4a",
+      "duration": 365,
+      "gain": 0.93
+    },
+    {
+      "id": "diva",
+      "title": "diva",
+      "artist": "Sin Alma",
+      "src": "radio/diva-v1.m4a",
+      "duration": 298,
+      "gain": 0.89
+    },
+    {
+      "id": "torn-apart",
+      "title": "torn apart (unapologetic mix)",
+      "artist": "Sin Alma, Phil Overlay",
+      "src": "radio/torn-apart-v1.m4a",
+      "duration": 220,
+      "gain": 0.97
+    }
+  ]
+}

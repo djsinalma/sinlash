@@ -2,9 +2,10 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-10.1";
+const BUILD = "2026-12-10.2";
 
 import qrcode from "/vendor/qrcode.mjs";
+import * as Fx from "/fx.js?v=2026-12-10.2";
 
 const $app = document.getElementById("app");
 const $toast = document.getElementById("toast");
@@ -214,8 +215,10 @@ function connect() {
       clockOffset = msg.serverNow - Date.now();
       // Keep answers sent but not yet confirmed, so a late update can't jump back to an earlier prompt.
       for (const t of msg.tasks || []) if (!t.answer && ui.sent[t.mid]) t.answer = ui.sent[t.mid];
+      const prev = state;
       state = msg;
       render();
+      fxOnState(prev, state);
     }
     else if (msg.t === "error") {
       if (msg.code === "no_room" || msg.code === "full") { leave(); toast(msg.message, 4000); }
@@ -234,6 +237,7 @@ function leave() {
   ws?.close();
   if (session && !session.present) localStorage.removeItem("sinlash:" + session.code);
   session = null; state = null; screenKey = "";
+  Fx.radio(false); Fx.duck(false); Fx.setRole("phone");
   document.body.classList.remove("is-present", "is-present-lobby");
   history.replaceState(null, "", location.pathname + (params.get("share") ? "?share=" + encodeURIComponent(params.get("share")) : ""));
   renderHome();
@@ -272,6 +276,7 @@ function tick() {
     s.textContent = n;
     s.classList.toggle("low", n <= 10);
   });
+  fxTick(Math.ceil(left / 1000));
 }
 requestAnimationFrame(tick);
 
@@ -511,7 +516,14 @@ function renderWriting() {
   const parts = [hud(), h("div", { class: "row", style: "justify-content:space-between" },
     h("span", { class: "eyebrow" }, r.title),
     h("span", { class: "pixel muted" }, `${tasks.length - open.length}/${tasks.length}`))];
-  if (state.wildcard) parts.push(h("div", { class: "card card--secret" }, h("span", { class: "eyebrow" }, "Secret wildcard · only you see this"), h("p", { style: "font-weight:700;font-size:18px" }, state.wildcard), h("p", { class: "muted", style: "font-size:13px" }, "Use it in every answer this round.")));
+  if (state.wildcard) {
+    // Scratch it free the first time you see it this round (like the shop's scratch card). Afterwards it stays open.
+    const wkey = `${state.gameNo}:${r.index}`;
+    const word = h("p", { style: "font-weight:700;font-size:18px;margin:0" }, state.wildcard);
+    parts.push(h("div", { class: "card card--secret" }, h("span", { class: "eyebrow" }, "Secret wildcard · only you see this"),
+      ui.scratched === wkey ? word : Fx.scratch(h("div", { class: "scratch__inner" }, word), { label: "scratch your wildcard", autoMs: 12000, onReveal: () => (ui.scratched = wkey) }),
+      h("p", { class: "muted", style: "font-size:13px" }, "Use it in every answer this round.")));
+  }
 
   if (!open.length) {
     parts.push(
@@ -530,11 +542,12 @@ function renderWriting() {
   const ta = h("textarea", { class: "textarea", maxlength: max, placeholder: task.target ? `Roast ${task.target}…` : "Your answer…", enterkeyhint: num < tasks.length ? "next" : "send", "aria-label": "Your answer" });
   ta.value = ui.drafts[task.mid] || "";
   const counter = h("span", { class: "pixel muted counter" }, `${ta.value.length}/${max}`);
-  const btn = h("button", { class: "btn", disabled: !ta.value.trim() }, open.length > 1 ? "Lock it in · next" : "Lock it in");
+  const btn = h("button", { class: "btn", disabled: !ta.value.trim(), "data-fx-tap": "off" }, open.length > 1 ? "Lock it in · next" : "Lock it in");
   const submit = () => {
     const text = ta.value.trim();
     if (!text) return;
     btn.disabled = true;
+    Fx.fx("lock");
     send({ t: "submit", mid: task.mid, text });
     // Show the next prompt right away (inside the tap, so phones keep the keyboard open).
     task.answer = text;
@@ -573,11 +586,11 @@ function renderVoting() {
     return h("section", { class: "screen" }, parts);
   }
   parts.push(h("p", { class: "muted" }, r.wildcardCheck ? "Tap the better answer. Tick every answer that nailed its wildcard." : "Tap the better answer. It's anonymous."));
-  const btn = h("button", { class: "btn", disabled: !ui.vote, onclick: () => send({ t: "vote", eid: ui.vote, checks: [...ui.checks] }) }, "Lock my vote");
+  const btn = h("button", { class: "btn", disabled: !ui.vote, "data-fx-tap": "off", onclick: () => { Fx.fx("lock"); send({ t: "vote", eid: ui.vote, checks: [...ui.checks] }); } }, "Lock my vote");
   const list = h("ul", { class: "answers" }, m.entries.map((e) => {
     const card = h("button", {
-      class: `answer ${ui.vote === e.eid ? "sel" : ""}`, "aria-pressed": String(ui.vote === e.eid),
-      onclick: () => { ui.vote = e.eid; list.querySelectorAll(".answer").forEach((a) => { const on = a.dataset.eid === e.eid; a.classList.toggle("sel", on); a.setAttribute("aria-pressed", String(on)); }); btn.disabled = false; },
+      class: `answer ${ui.vote === e.eid ? "sel" : ""}`, "aria-pressed": String(ui.vote === e.eid), "data-fx-tap": "off",
+      onclick: () => { Fx.fx("select"); ui.vote = e.eid; list.querySelectorAll(".answer").forEach((a) => { const on = a.dataset.eid === e.eid; a.classList.toggle("sel", on); a.setAttribute("aria-pressed", String(on)); }); btn.disabled = false; },
     }, h("span", {}, e.text), e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}`) : null);
     card.dataset.eid = e.eid;
     const li = h("li", { style: "display:grid;gap:6px" }, card);
@@ -660,9 +673,9 @@ function renderDecree() {
   }
   const ta = h("textarea", { class: "textarea", maxlength: 100, placeholder: "Your new rule…", "aria-label": "Your new rule" });
   ta.value = ui.decree || "";
-  const btn = h("button", { class: "btn", disabled: !ta.value.trim() }, "Make it law");
+  const btn = h("button", { class: "btn", disabled: !ta.value.trim(), "data-fx-tap": "off" }, "Make it law");
   ta.addEventListener("input", () => { ui.decree = ta.value; btn.disabled = !ta.value.trim(); });
-  btn.addEventListener("click", () => { const t = ta.value.trim(); if (!t) return; btn.disabled = true; ui.decree = ""; send({ t: "decree", text: t }); });
+  btn.addEventListener("click", () => { const t = ta.value.trim(); if (!t) return; btn.disabled = true; ui.decree = ""; Fx.fx("crown"); send({ t: "decree", text: t }); });
   return h("section", { class: "screen" }, hud(),
     h("div", { class: "decree" },
       h("div", { class: "decree__av" }, ruler ? avatar(ruler, "xl") : null, crownIcon("crown--xl")),
@@ -761,6 +774,7 @@ function startPresent(code) {
   session = { code, present: true };
   const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.set("present", code); history.replaceState(null, "", u);
   document.body.classList.add("is-present");
+  Fx.setRole("screen");
   keepAwake();
   connect();
 }
@@ -978,6 +992,70 @@ function renderPresent() {
   $app.replaceChildren(el);
 }
 
+// ---- sound + haptics ---------------------------------------------------------------------
+// The big screen carries the soundtrack and the public moments (joins, drops, winners, shots).
+// Phones stay quiet except for their own moments: taps, your duel won, your shot, your crown.
+const fxMem = { dropRound: null, tick: "", hurry: "" };
+function fxOnState(prev, s) {
+  const screen = !!s.screen;
+  const ph = s.phase, was = prev?.phase;
+  const roundKey = `${s.gameNo}:${s.round?.index ?? "-"}`;
+  const newPhase = ph !== was || (prev && prev.gameNo !== s.gameNo);
+  const newDuel = s.match?.number !== prev?.match?.number;
+  // Sin Alma Radio runs as long as we're in a room. The first reveal of a round gets the full drop
+  // (filter sweep on the radio + riser + impact), later reveals in the same round just the impact.
+  Fx.radio(true);
+  const dropped = fxMem.dropRound === roundKey;
+  if (ph === "reveal" && !dropped) { fxMem.dropRound = roundKey; if (screen) Fx.drop(); }
+  if (ph === "final" && newPhase && screen) Fx.drop();
+  const meP = s.players.find((p) => p.id === s.me);
+  if (screen) {
+    const on = (l) => (l || []).filter((p) => p.connected).length;
+    if (prev && ph === "lobby" && was === "lobby") {
+      if (on(s.players) > on(prev.players)) Fx.sfx("join");
+      else if (on(s.players) < on(prev.players)) Fx.sfx("leave");
+    }
+    if (prev && ph === was && (ph === "writing" || ph === "voting") && s.players.filter((p) => p.done).length > prev.players.filter((p) => p.done).length) Fx.sfx("lock");
+    if (newPhase || (ph === "voting" && newDuel)) {
+      if (ph === "intro" || ph === "voting") Fx.sfx("whoosh");
+      if (ph === "writing") Fx.sfx("select");
+      if (ph === "results") { Fx.sfx("reveal"); if (s.round?.losers?.length) Fx.sfx("shot", 1.2); }
+      if (ph === "decree") Fx.sfx("crown");
+      if (ph === "final") { Fx.sfx("win", 0.9); Fx.sfx("crown", 1.8); }
+    }
+    if (ph === "reveal" && (newPhase || newDuel)) { if (dropped) Fx.sfx("impact"); if ((s.match?.results || []).some((e) => e.winner)) Fx.sfx("win", 0.9); }
+    return;
+  }
+  if (!meP) return;
+  if (newPhase && (ph === "intro" || ph === "voting")) Fx.haptic("select");
+  if (ph === "voting" && newDuel && !newPhase) Fx.haptic("select");
+  if (ph === "reveal" && (newPhase || newDuel)) {
+    const mineE = (s.match?.results || []).find((e) => e.authorId === s.me);
+    if (mineE?.winner) setTimeout(() => Fx.fx("win"), 600);
+    else if (mineE) setTimeout(() => Fx.fx("wrong"), 600);
+    else Fx.haptic("reveal");
+  }
+  if (ph === "results" && newPhase && s.round?.losers?.includes(meP.name)) setTimeout(() => Fx.fx("shot"), 900);
+  if (ph === "decree" && newPhase && s.ruler?.id === s.me) Fx.fx("crown");
+  if (ph === "final" && newPhase) {
+    const top = Math.max(...s.players.map((p) => p.score));
+    setTimeout(() => Fx.fx(meP.score === top ? "win" : "reveal"), 400);
+  }
+}
+// Countdown: the big screen ticks through the last 5 seconds; a phone that still owes an answer buzzes at 10.
+function fxTick(n) {
+  if (!state || !["writing", "voting", "decree"].includes(state.phase)) return;
+  const key = `${state.phase}:${state.gameNo}:${state.round?.index}:${state.match?.number ?? ""}`;
+  if (state.screen) {
+    if (n >= 1 && n <= 5 && fxMem.tick !== key + n) { fxMem.tick = key + n; Fx.sfx(n === 1 ? "tickLast" : "tick"); }
+    return;
+  }
+  const owes = state.phase === "writing" ? (state.tasks || []).some((t) => !t.answer)
+    : state.phase === "voting" ? !state.match?.amAuthor && !state.match?.myVote
+    : !!state.decree?.mine;
+  if (owes && n === 10 && fxMem.hurry !== key) { fxMem.hurry = key; Fx.haptic("hurry"); }
+}
+
 // ---- render dispatch -----------------------------------------------------------------
 function keyFor(s) {
   const r = s.round;
@@ -1023,6 +1101,8 @@ function render() {
 const bootCode = (params.get("room") || "").toUpperCase();
 const presentCode = (params.get("present") || "").toUpperCase().replace(/[^A-Z]/g, "");
 const saved = bootCode && loadSession(bootCode);
+Fx.mount();
+Fx.autoTap();
 if (presentCode.length === 4) startPresent(presentCode);
 else if (params.has("present")) renderPresentSetup();
 else if (saved?.pid) { session = saved; connect(); } else renderHome();
