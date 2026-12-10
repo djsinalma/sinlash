@@ -2,10 +2,10 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-10.2";
+const BUILD = "2026-12-10.3";
 
 import qrcode from "/vendor/qrcode.mjs";
-import * as Fx from "/fx.js?v=2026-12-10.2";
+import * as Fx from "/fx.js?v=2026-12-10.3";
 
 const $app = document.getElementById("app");
 const $toast = document.getElementById("toast");
