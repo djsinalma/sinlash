@@ -2,7 +2,7 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-05.6";
+const BUILD = "2026-12-10.1";
 
 import qrcode from "/vendor/qrcode.mjs";
 
@@ -199,7 +199,7 @@ function connect() {
   ws = new WebSocket(`${proto}://${location.host}/api/rooms/${session.code}/ws`);
   ws.onopen = () => {
     retry = 0;
-    ws.send(JSON.stringify({ t: "join", name: session.name, pid: session.pid, token: session.token }));
+    ws.send(JSON.stringify(session.present ? { t: "present" } : { t: "join", name: session.name, pid: session.pid, token: session.token }));
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
@@ -208,7 +208,8 @@ function connect() {
       const key = "sinlash:reloaded:" + msg.build;
       if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); location.reload(); return; }
     }
-    if (msg.t === "welcome") { session.pid = msg.pid; session.token = msg.token; saveSession(); }
+    if (msg.t === "welcome" && msg.screen) { /* Presentation Mode: nothing to remember */ }
+    else if (msg.t === "welcome") { session.pid = msg.pid; session.token = msg.token; saveSession(); }
     else if (msg.t === "state") {
       clockOffset = msg.serverNow - Date.now();
       // Keep answers sent but not yet confirmed, so a late update can't jump back to an earlier prompt.
@@ -231,8 +232,9 @@ function connect() {
 function leave() {
   wantSocket = false;
   ws?.close();
-  if (session) localStorage.removeItem("sinlash:" + session.code);
+  if (session && !session.present) localStorage.removeItem("sinlash:" + session.code);
   session = null; state = null; screenKey = "";
+  document.body.classList.remove("is-present", "is-present-lobby");
   history.replaceState(null, "", location.pathname + (params.get("share") ? "?share=" + encodeURIComponent(params.get("share")) : ""));
   renderHome();
 }
@@ -313,6 +315,10 @@ function renderHome() {
         h("li", {}, h("span", { class: "pixel" }, "04"), h("span", {}, "Four rounds: Classic, Classic, Wildcard, Roast Battle. Most points wins.")),
       ),
     ),
+    h("button", { class: "card present-entry", onclick: () => renderPresentSetup() },
+      tvIcon("tv--lg"),
+      h("span", {}, h("span", { class: "eyebrow" }, "Presentation Mode"), h("span", { class: "present-entry__txt" }, "Cast the game to a TV or beamer. This screen watches, everyone plays on their phone.")),
+      h("span", { class: "pixel muted" }, ">")),
     h("p", { class: "foot" }, h("a", { href: "https://sinalma.berlin", target: "_blank", rel: "noopener" }, "a sin alma game · sin in paradise")),
   );
   $app.append(screen);
@@ -434,6 +440,7 @@ function renderLobby() {
       h("span", { class: "pixel muted", style: "font-size:8px" }, "scan to join · no typing"),
       h("button", { class: "btn btn--ghost btn--small", onclick: share }, "Invite friends"),
     ),
+    presentChip(),
     h("div", { class: "card select" },
       h("span", { class: "eyebrow" }, "Choose your raver"),
       h("div", { class: "select__hero" },
@@ -703,11 +710,279 @@ function renderFinal() {
   );
 }
 
+// ---- Presentation Mode ------------------------------------------------------------------
+// A big screen (TV, beamer, laptop on HDMI) that watches a room without playing: room code + QR,
+// the table, every prompt, the duels, the reveals and the scores. Players keep using their phones.
+const TV_SVG = '<svg viewBox="0 0 24 20" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 19h10M12 15v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 6h4M6 9.5h7" stroke="#fc048c" stroke-width="2" stroke-linecap="round"/></svg>';
+function tvIcon(cls = "") { const el = h("span", { class: `tv ${cls}` }); el.innerHTML = TV_SVG; return el; }
+const presentUrl = (code) => `${location.origin}/?present=${code}${params.get("share") ? "&share=" + encodeURIComponent(params.get("share")) : ""}`;
+const joinUrl = () => `${SHARE_BASE}${SHARE_BASE.includes("?") ? "&" : "?"}room=${state.code}`;
+const shortUrl = (u) => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ""); } catch { return u; } };
+
+// Chip in the phone lobby: open the room on a TV, and see whether a screen is connected.
+function presentChip() {
+  const on = (state.screens || 0) > 0;
+  return h("div", { class: `present-chip ${on ? "is-on" : ""}` },
+    tvIcon(),
+    h("span", { class: "present-chip__txt" }, h("b", {}, "Presentation Mode"), h("span", { class: "muted" }, on ? " · screen connected" : " · show the game on a TV or beamer")),
+    h("a", { class: "btn btn--ghost btn--small", href: presentUrl(state.code), target: "_blank", rel: "noopener" }, on ? "Open again" : "Open"));
+}
+
+function renderPresentSetup() {
+  $app.replaceChildren();
+  document.body.classList.add("is-home");
+  const codeIn = h("input", { class: "input input--code", maxlength: 4, placeholder: "CODE", autocapitalize: "characters", autocomplete: "off", value: (params.get("room") || "").toUpperCase() });
+  const go = async (code) => {
+    code = String(code || "").toUpperCase().replace(/[^A-Z]/g, "");
+    if (code.length !== 4) return toast("Room codes have 4 letters.");
+    const res = await fetch(`/api/rooms/${code}`).then((r) => r.json()).catch(() => null);
+    if (!res?.exists) return toast("Room not found. Check the code.");
+    startPresent(code);
+  };
+  const create = async () => {
+    const res = await fetch("/api/rooms", { method: "POST" }).then((r) => r.json()).catch(() => null);
+    if (!res?.code) return toast("Couldn't open a room. Try again.");
+    startPresent(res.code);
+  };
+  $app.append(h("section", { class: "screen" },
+    h("div", { class: "row", style: "justify-content:space-between" }, h("span", { class: "eyebrow" }, "presentation mode"), h("button", { class: "link", onclick: () => renderHome() }, "Back")),
+    h("div", { class: "logo" }, h("h1", { class: "logo__mark" }, h("img", { src: "/img/sinlash-logo.svg", alt: "sinlash", width: 640, height: 220 }))),
+    h("div", { class: "card" },
+      h("div", { class: "row" }, tvIcon("tv--lg"), h("p", { style: "margin:0" }, "Put this screen on a TV or beamer. It doesn't play: it shows the room code, the duels, the votes and the scores while everyone plays on their phone.")),
+      h("button", { class: "btn", onclick: create }, "Open a new room on this screen"),
+      h("div", { class: "divider pixel" }, "or show a room"),
+      h("div", { class: "row" }, codeIn, h("button", { class: "btn btn--ghost", style: "width:auto;flex:none", onclick: () => go(codeIn.value) }, "Show")),
+      h("p", { class: "muted", style: "font-size:13px;margin:0" }, "Tip: press F for fullscreen. The first player who joins becomes the host and starts the game."),
+    ),
+  ));
+}
+
+function startPresent(code) {
+  session = { code, present: true };
+  const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.set("present", code); history.replaceState(null, "", u);
+  document.body.classList.add("is-present");
+  keepAwake();
+  connect();
+}
+
+// Keep the TV from going to sleep while the game runs.
+async function keepAwake() {
+  try { keepAwake.lock = await navigator.wakeLock?.request("screen"); } catch { /* not supported */ }
+}
+document.addEventListener("visibilitychange", () => { if (session?.present && document.visibilityState === "visible") keepAwake(); });
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+document.addEventListener("keydown", (e) => { if (session?.present && (e.key === "f" || e.key === "F") && !e.target.closest?.("input,textarea")) toggleFullscreen(); });
+
+function pBar() {
+  const idx = state.round ? state.round.index : -1;
+  const inGame = state.phase !== "lobby" && state.phase !== "final";
+  return h("header", { class: "pres__bar" },
+    h("img", { class: "pres__logo", src: "/img/sinlash-logo.svg", alt: "sinlash" }),
+    inGame ? h("div", { class: "pips pres__pips" }, state.rounds.map((_, i) => h("span", { class: `pip ${i < idx ? "done" : i === idx ? "now" : ""}` }))) : null,
+    inGame && state.round ? h("span", { class: "pres__round" }, `Round ${idx + 1}/${state.totalRounds} · ${state.round.label}`) : h("span"),
+    h("span", { class: "grow" }),
+    state.phaseEndsAt && inGame ? h("span", { class: "pres__secs secs", "data-secs": "" }, "") : null,
+    state.phase !== "lobby" ? h("span", { class: "pres__code" }, h("span", { class: "muted" }, shortUrl(SHARE_BASE) + " · "), h("b", {}, state.code)) : null,
+    h("button", { class: "pres__fs", onclick: toggleFullscreen, title: "Fullscreen (F)", "aria-label": "Fullscreen" }, "⛶"),
+  );
+}
+
+function pFrame(phase, ...stage) {
+  return h("section", { class: `pres pres--${phase}` },
+    pBar(),
+    state.round?.rule && !["intro", "lobby", "final"].includes(phase) ? h("div", { class: "lawbar pres__law" }, crownIcon("crown--lg"), h("span", {}, h("b", {}, `${crownWord(state.round.rule.crown)}'s rule: `), state.round.rule.text)) : null,
+    h("main", { class: "pres__stage" }, ...stage),
+    state.phaseEndsAt && phase !== "lobby" ? h("div", { class: "timer pres__timer" }, h("div", { class: "timer__bar", "data-timer-bar": "" })) : null,
+  );
+}
+
+function pPlayer(p, { done = null, sub = null, big = false } = {}) {
+  return h("div", { class: `pp ${big ? "pp--big" : ""} ${p.connected ? "" : "off"} ${done === true ? "is-done" : done === false ? "is-wait" : ""}` },
+    h("span", { class: "pp__av av-wrap" }, h("img", { src: avSrc(p.avatar), alt: "" }), isRuler(p) ? crownIcon("crown--on") : null, done === true ? h("span", { class: "pp__ok" }, "✓") : null),
+    h("span", { class: "pp__name" }, p.id === state.hostId && state.phase === "lobby" ? "★ " : "", p.name),
+    sub != null ? h("span", { class: "pp__sub" }, sub) : null);
+}
+
+function pLobby() {
+  const players = state.players.filter((p) => p.connected);
+  const host = state.players.find((p) => p.id === state.hostId);
+  const qr = h("div", { class: "pres__qr" }); qr.innerHTML = qrSvg(joinUrl());
+  const chosen = new Set(state.categoryIds || []);
+  const decks = (ui.categories || []).filter((d) => chosen.has(d.id));
+  if (!ui.categories) { ui.categories = []; fetch("/api/categories").then((r) => r.json()).then((c) => { ui.categories = c; screenKey = ""; render(); }).catch(() => {}); }
+  return pFrame("lobby",
+    h("div", { class: "pres__join" },
+      h("span", { class: "eyebrow" }, "scan to join"),
+      qr,
+      h("span", { class: "pres__or muted" }, "or go to ", h("b", {}, shortUrl(SHARE_BASE)), " and enter"),
+      h("span", { class: "pres__bigcode" }, state.code),
+    ),
+    h("div", { class: "pres__side" },
+      h("div", { class: "row", style: "justify-content:space-between" },
+        h("span", { class: "pres__h" }, state.gameNo ? "back in the lobby" : "who's in"),
+        h("span", { class: "pres__count" }, `${players.length}/10`)),
+      players.length
+        ? h("div", { class: "pres__roster" }, players.map((p) => pPlayer(p, { big: true })))
+        : h("p", { class: "pres__empty muted" }, "Nobody here yet. Grab your phone and scan the code."),
+      h("div", { class: "pres__info" },
+        h("p", {}, players.length < 3 ? `Need ${3 - players.length} more to start (3 to 10 players, 18+).` : host ? `${host.name} starts the game on their phone.` : "Ready when you are."),
+        h("p", { class: "muted" }, "Decks: ", decks.length ? decks.map((d) => d.name.replace(/\s*·.*$/, "")).join(" · ") : "all decks", "  ·  ", state.rounds.map((r) => r.label).join(" > ")),
+      ),
+    ),
+  );
+}
+
+function pIntro() {
+  const r = state.round;
+  return pFrame("intro",
+    h("div", { class: "pres__center" },
+      h("span", { class: "intro__num" }, `Round ${pad2(r.index + 1)} / ${pad2(state.totalRounds)}`),
+      h("h2", { class: "intro__title pres__title" }, r.label),
+      h("p", { class: "pres__rules" }, r.rules),
+      r.rule ? h("div", { class: "card card--law pres__lawcard" }, h("div", { class: "row" }, crownIcon("crown--lg"), h("span", { class: "eyebrow" }, `New rule by ${crownWord(r.rule.crown)} ${r.rule.by}`)), h("p", { class: "law__text" }, r.rule.text), h("p", { class: "muted" }, "Valid all round. Break it, drink.")) : null,
+      h("span", { class: "pixel muted" }, "get ready ", h("span", { "data-secs": "" }, "")),
+    ));
+}
+
+function pWriting() {
+  const playing = state.players.filter((p) => p.playing && p.connected);
+  const done = playing.filter((p) => p.done).length;
+  return pFrame("writing",
+    h("div", { class: "pres__center" },
+      h("span", { class: "eyebrow" }, state.round.title),
+      h("h2", { class: "pres__headline" }, "Check your phone!"),
+      h("p", { class: "pres__rules" }, `Everyone answers ${state.promptsPerPlayer} prompts. Every prompt is a duel against another player.`),
+      h("div", { class: "pres__roster pres__roster--status" }, playing.map((p) => pPlayer(p, { done: p.done }))),
+      h("p", { class: "pres__count" }, `${done}/${playing.length} locked in`),
+    ));
+}
+
+function pVoting() {
+  const m = state.match;
+  const voters = state.players.filter((p) => p.connected && !p.author);
+  return pFrame("voting",
+    h("div", { class: "pres__duelhead" },
+      h("span", { class: "eyebrow" }, `${state.round.title} · duel ${m.number}/${m.total}`),
+      m.target ? h("span", { class: "tag tag--cyan pres__tag" }, `roasting ${m.target}`) : null,
+      h("p", { class: "pres__prompt" }, m.prompt)),
+    h("div", { class: `pres__duel n${m.entries.length}` }, m.entries.map((e, i) =>
+      h("div", { class: "pres__answer", style: `animation-delay:${0.2 + i * 0.25}s` },
+        h("span", { class: "pres__letter" }, "ABC"[i]),
+        h("p", {}, e.text),
+        e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}`) : null))),
+    h("div", { class: "pres__voters" }, h("span", { class: "pres__h" }, "vote on your phone"), voters.map((p) => pPlayer(p, { done: p.done }))),
+  );
+}
+
+function pReveal() {
+  const r = state.round;
+  const m = state.match;
+  const sc = state.scoring || {};
+  const res = m.results || [];
+  return pFrame("reveal",
+    h("div", { class: "pres__duelhead" },
+      h("span", { class: "eyebrow" }, `${r.title} · duel ${m.number}/${m.total} · reveal`),
+      m.target ? h("span", { class: "tag tag--cyan pres__tag" }, `roasting ${m.target}`) : null,
+      h("p", { class: "pres__prompt" }, m.prompt)),
+    h("div", { class: `pres__duel n${res.length}` }, res.map((e, i) => {
+      const author = state.players.find((p) => p.id === e.authorId) || { name: e.author || "?", avatar: null, connected: true };
+      return h("div", { class: `pres__answer is-revealed ${e.winner ? "win" : ""}`, style: `animation-delay:${i * 0.2}s` },
+        e.winner ? h("span", { class: "pres__winner" }, r.type === "roast" ? `roast champ +${sc.roastWinBonus}` : `duel won +${sc.roundWinBonus}`) : null,
+        h("p", {}, e.text),
+        e.wildcard ? h("span", { class: "wild" }, `Wildcard: ${e.wildcard}${e.fulfilled ? ` · nailed +${sc.wildcardBonus}` : ""}`) : null,
+        h("div", { class: "pres__by" }, author.avatar ? h("img", { src: avSrc(author.avatar), alt: "" }) : null, h("b", {}, author.name),
+          h("span", { class: "muted" }, `${e.votes} vote${e.votes === 1 ? "" : "s"}`), h("span", { class: "pres__pts" }, `+${e.points.total}`)));
+    })),
+    m.voters === 0 ? h("p", { class: "muted pres__note" }, "Nobody voted on this one.") : null,
+  );
+}
+
+function pBoard(showGain) {
+  const sorted = [...state.players].filter((p) => p.connected || p.score).sort((a, b) => b.score - a.score);
+  let rank = 0, last = null;
+  return h("ol", { class: `pres__board ${sorted.length > 6 ? "two" : ""}` }, sorted.map((p, i) => {
+    if (p.score !== last) { rank = i + 1; last = p.score; }
+    return h("li", { class: `${isRuler(p) ? "ruler" : ""} ${rank === 1 ? "first" : ""}`, style: `animation-delay:${i * 0.08}s` },
+      h("span", { class: "rank" }, pad2(rank)),
+      h("span", { class: "av-wrap" }, h("img", { src: avSrc(p.avatar), alt: "" }), isRuler(p) ? crownIcon("crown--on") : null),
+      h("span", { class: "nm" }, p.name, isRuler(p) && state.ruler ? h("span", { class: "ruler-tag" }, crownWord(state.ruler.crown)) : null),
+      showGain && p.gained ? h("span", { class: "gain" }, `+${p.gained}`) : null,
+      h("span", { class: "pts" }, p.score));
+  }));
+}
+
+function pResults() {
+  const r = state.round;
+  const next = state.rounds[r.index + 1];
+  return pFrame("results",
+    h("div", { class: "pres__cols" },
+      h("div", { class: "pres__main" }, h("span", { class: "eyebrow" }, `${r.title} · done`), h("h2", { class: "pres__headline" }, "leaderboard"), pBoard(true)),
+      h("div", { class: "pres__aside" },
+        r.losers?.length ? h("div", { class: "card card--shot pres__shot" },
+          h("span", { class: "eyebrow" }, "Shot o'clock"),
+          h("p", { class: "shot__text" }, r.losers.length === state.players.filter((p) => p.playing).length ? "Everyone tied. Everyone drinks a shot." : `${r.losers.join(" & ")} ${r.losers.length > 1 ? "drink" : "drinks"} a shot.`),
+          h("p", { class: "muted" }, "Lowest score this round. Water counts too.")) : null,
+        state.ruler && next ? h("p", { class: "pres__rules" }, `${crownWord(state.ruler.crown)} ${state.ruler.name} sets a new rule for the next round.`) : null,
+        h("p", { class: "pixel muted" }, next ? `next up: ${next.label}` : "final scores incoming"),
+      )));
+}
+
+function pDecree() {
+  const ruler = state.players.find((p) => p.id === state.ruler?.id);
+  const title = crownWord(state.ruler?.crown);
+  return pFrame("decree",
+    h("div", { class: "pres__center" },
+      h("div", { class: "decree__av pres__hero" }, ruler ? h("img", { src: avSrc(ruler.avatar), alt: "" }) : null, crownIcon("crown--xl")),
+      h("span", { class: "eyebrow" }, `all hail the ${title.toLowerCase()}`),
+      h("h2", { class: "podium__name pres__title" }, ruler?.name || "?"),
+      h("p", { class: "pres__rules" }, `${title} ${ruler?.name || ""} is writing a new rule for the next round. Break it, drink.`)));
+}
+
+function pFinal() {
+  const sorted = [...state.players].sort((a, b) => b.score - a.score);
+  const top = sorted[0]?.score ?? 0;
+  const winners = sorted.filter((p) => p.score === top);
+  if (ui.confettiGame !== state.gameNo) { ui.confettiGame = state.gameNo; setTimeout(confetti, 200); }
+  return pFrame("final",
+    h("div", { class: "pres__cols" },
+      h("div", { class: "pres__main podium" },
+        h("span", { class: "podium__crown" }, winners.length > 1 ? "shared crown" : "winner"),
+        h("div", { class: "podium__avatars" }, winners.map((w) => h("span", { class: "av-wrap pres__hero" }, h("img", { src: avSrc(w.avatar), alt: "" }), crownIcon("crown--xl")))),
+        h("h2", { class: "podium__name pres__title" }, winners.map((w) => w.name).join(" & ")),
+        h("p", { class: "pixel muted" }, `${top} points · sin in paradise`)),
+      h("div", { class: "pres__aside" }, h("span", { class: "pres__h" }, "final leaderboard"), pBoard(false),
+        h("p", { class: "muted" }, "The host can start a rematch on their phone."))));
+}
+
+function presentKey(s) {
+  const r = s.round;
+  const ppl = JSON.stringify(s.players.map((p) => [p.id, p.connected, p.name, p.avatar, p.done, p.score]));
+  return `P:${s.phase}:${r?.index ?? "-"}:${s.gameNo}:${s.match?.number ?? ""}:${ppl}:${s.hostId}:${JSON.stringify(s.categoryIds || [])}:${ui.categories?.length || 0}`;
+}
+
+function renderPresent() {
+  const key = presentKey(state);
+  if (key === screenKey) return;
+  const samePhase = screenKey.split(":").slice(0, 5).join(":") === key.split(":").slice(0, 5).join(":");
+  screenKey = key;
+  document.body.classList.remove("is-home");
+  document.body.classList.add("is-present");
+  document.body.classList.toggle("is-present-lobby", state.phase === "lobby");
+  if (!samePhase) tick.total = state.phaseEndsAt ? Math.max(1, state.phaseEndsAt - (Date.now() + clockOffset)) : 1;
+  const view = { lobby: pLobby, intro: pIntro, writing: pWriting, voting: pVoting, reveal: pReveal, results: pResults, decree: pDecree, final: pFinal }[state.phase];
+  const el = view();
+  if (samePhase) el.classList.add("no-anim");
+  $app.replaceChildren(el);
+}
+
 // ---- render dispatch -----------------------------------------------------------------
 function keyFor(s) {
   const r = s.round;
   const base = `${s.phase}:${r?.index ?? "-"}:${s.gameNo}`;
-  if (s.phase === "lobby") return base + ":" + JSON.stringify(s.players.map((p) => [p.id, p.connected, p.name, p.avatar])) + s.hostId + (ui.categories?.length || 0) + JSON.stringify(s.categoryIds || []) + ui.infoDeck;
+  if (s.phase === "lobby") return base + ":" + JSON.stringify(s.players.map((p) => [p.id, p.connected, p.name, p.avatar])) + s.hostId + (ui.categories?.length || 0) + JSON.stringify(s.categoryIds || []) + ui.infoDeck + ":" + (s.screens || 0);
   if (s.phase === "writing") return base + `:${(s.tasks || []).filter((t) => t.answer).length}:${(s.tasks || []).length}:${s.hostId}`;
   if (s.phase === "voting") return base + `:${s.match?.number}:${!!s.match?.myVote}:${s.hostId}`;
   if (s.phase === "reveal") return base + `:${s.match?.number}:${s.hostId}`;
@@ -716,6 +991,7 @@ function keyFor(s) {
 
 function render() {
   if (!state) return;
+  if (state.screen) return renderPresent();
   const key = keyFor(state);
   if (key !== screenKey) {
     const prevPhase = screenKey.split(":").slice(0, 2).join(":");
@@ -745,8 +1021,11 @@ function render() {
 
 // ---- boot -----------------------------------------------------------------------------
 const bootCode = (params.get("room") || "").toUpperCase();
+const presentCode = (params.get("present") || "").toUpperCase().replace(/[^A-Z]/g, "");
 const saved = bootCode && loadSession(bootCode);
-if (saved?.pid) { session = saved; connect(); } else renderHome();
+if (presentCode.length === 4) startPresent(presentCode);
+else if (params.has("present")) renderPresentSetup();
+else if (saved?.pid) { session = saved; connect(); } else renderHome();
 setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: "ping" })); }, 25000);
 // Back on the tab: reconnect only if the socket is really gone (not while it is still connecting).
 document.addEventListener("visibilitychange", () => {

@@ -13,6 +13,11 @@
 - **Modes** (`src/modes.ts`): a mode is an ordered list of round types (`classic`, `wildcard`, `roast`).
   The standard SINLASH mode is Classic, Classic, Wildcard, Roast Battle. New modes or round types plug in
   there without touching the engine.
+- **Presentation Mode**: open `/?present` (or "Presentation Mode" on the home screen, or the TV chip in the
+  lobby, which opens `/?present=CODE`) on a TV, beamer or laptop. The screen joins the room as a spectator
+  (`{ t: "present" }` on the room socket, `view(null)` on the server): it shows the code + QR, the players,
+  the duels, reveals and scores in a 16:9 layout, never anyone's secret prompts or wildcards, and never counts as a player.
+  It can also open a new room itself; the first phone that joins becomes the host. Press F for fullscreen.
 - **Admin dashboard** at `/admin`, protected by the `ADMIN_TOKEN` secret.
 
 ## Scoring (defaults, editable in /admin)

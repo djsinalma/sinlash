@@ -28,13 +28,19 @@ async function game(N) {
     return p;
   });
   await Promise.all(players.map((p) => p.ready));
+  // Presentation Mode: a screen watches the room without becoming a player and never sees secrets.
+  const tv = { states: [], ws: new WebSocket(`${BASE.replace("http", "ws")}/api/rooms/${code}/ws`) };
+  tv.ws.onopen = () => tv.ws.send(JSON.stringify({ t: "present" }));
+  tv.ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "state") tv.states.push(m); };
   await sleep(300);
   const host = players[0];
+  assert(tv.states.at(-1)?.screen && tv.states.at(-1).players.length === N && host.state.screens === 1, "Presentation Mode screen joins as spectator, not as a player");
   host.send({ t: "start" });
   const wait = async (pred, what) => { for (let i = 0; i < 400; i++) { if (pred(host.state)) return; await sleep(25); } throw new Error("timeout " + what + " now " + host.state?.phase); };
   const byPid = Object.fromEntries(players.map((p) => [p.pid, p]));
   const earned = Object.fromEntries(players.map((p) => [p.pid, 0]));
 
+  tv.check = () => assert(tv.states.every((st) => !st.wildcard && !(st.tasks || []).length && !st.match?.amAuthor && !st.decree?.mine), "Presentation Mode never gets a player's secret wildcard or prompts");
   for (let r = 0; r < 4; r++) {
     await wait((s) => s.phase === "writing" && s.round?.index === r, "writing");
     await sleep(80);
@@ -111,7 +117,10 @@ async function game(N) {
   await wait((s) => s.phase === "final", "final");
   const ok = host.state.players.every((p) => p.score === earned[p.id]);
   assert(ok, `final scores match server reveals: ${host.state.players.map((p) => `${p.name} ${p.score}`).join(", ")}`);
+  await assert(tv.states.at(-1).phase === "final" && tv.states.some((st) => st.phase === "reveal" && st.match?.results), "Presentation Mode followed the whole game to the final");
+  tv.check();
   players.forEach((p) => p.ws.close());
+  tv.ws.close();
 }
 
 try { for (const n of COUNTS) await game(n); }
