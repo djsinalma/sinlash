@@ -176,6 +176,7 @@ export class Room extends DurableObject<Env> {
     if (msg.t === "ping") { ws.send(JSON.stringify({ t: "pong", serverNow: Date.now() })); return; }
     s.lastActivity = Date.now();
     if (msg.t === "join") return this.onJoin(ws, msg);
+    if (msg.t === "present") return this.onPresent(ws);
 
     const pid = att.pid;
     if (!pid || !s.players[pid]) { this.sendError(ws, "not_joined", "Join the room first."); return; }
@@ -230,7 +231,7 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  async webSocketClose(ws: WebSocket) { try { await this.onDisconnect(ws); } catch (e: any) { console.error("close failed", e?.stack || e); } }
+  async webSocketClose(ws: WebSocket) { try { if ((ws.deserializeAttachment() as any)?.screen) { this.broadcast(ws); return; } await this.onDisconnect(ws); } catch (e: any) { console.error("close failed", e?.stack || e); } }
   async webSocketError(ws: WebSocket) { try { await this.onDisconnect(ws); } catch (e: any) { console.error("error handler failed", e?.stack || e); } }
 
   async onDisconnect(ws: WebSocket) {
@@ -298,6 +299,15 @@ export class Room extends DurableObject<Env> {
     if (!s.hostId || !s.players[s.hostId] || !s.players[s.hostId].connected) s.hostId = player.id;
     ws.serializeAttachment({ pid: player.id });
     ws.send(JSON.stringify({ t: "welcome", pid: player.id, token: player.token, code: s.code, build: BUILD }));
+    await this.save();
+    this.broadcast();
+  }
+
+  // Presentation Mode: a big screen (TV, beamer) that watches the room without playing.
+  async onPresent(ws: WebSocket) {
+    const s = this.state!;
+    ws.serializeAttachment({ pid: null, screen: true });
+    ws.send(JSON.stringify({ t: "welcome", screen: true, code: s.code, build: BUILD }));
     await this.save();
     this.broadcast();
   }
@@ -541,15 +551,22 @@ export class Room extends DurableObject<Env> {
     ws.send(JSON.stringify({ t: "error", code, message }));
   }
 
-  broadcast() {
-    for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as { pid: string | null } | null;
-      if (!att?.pid) continue;
-      try { ws.send(JSON.stringify(this.view(att.pid))); } catch { /* socket closing */ }
+  broadcast(closing?: WebSocket) {
+    const sockets = this.ctx.getWebSockets().filter((w) => w !== closing);
+    const screens = sockets.filter((w) => w.readyState === WebSocket.OPEN && (w.deserializeAttachment() as any)?.screen).length;
+    let screenView: string | null = null;
+    for (const ws of sockets) {
+      const att = ws.deserializeAttachment() as { pid: string | null; screen?: boolean } | null;
+      if (!att?.pid && !att?.screen) continue;
+      try {
+        if (att.screen) ws.send(screenView ??= JSON.stringify({ ...this.view(null), screen: true, screens }));
+        else ws.send(JSON.stringify({ ...this.view(att.pid!), screens }));
+      } catch { /* socket closing */ }
     }
   }
 
-  view(pid: string) {
+  // pid null = the Presentation Mode screen: sees what everyone sees, never anyone's secrets.
+  view(pid: string | null) {
     const s = this.state!;
     const r = s.round;
     const mode = MODES[s.modeId];
@@ -593,7 +610,7 @@ export class Room extends DurableObject<Env> {
       categoryIds: s.categoryIds,
       ruler: s.ruler && s.players[s.ruler.id] ? { id: s.ruler.id, name: s.players[s.ruler.id].name, crown: s.ruler.crown } : null,
     };
-    if (s.phase === "decree") out.decree = { mine: s.ruler?.id === pid };
+    if (s.phase === "decree") out.decree = { mine: !!pid && s.ruler?.id === pid };
 
     if (r && rt) {
       out.round = {
@@ -601,17 +618,17 @@ export class Room extends DurableObject<Env> {
         rule: r.rule ? { text: r.rule.text, by: name(r.rule.by), crown: r.rule.crown } : null,
         losers: (r.losers ?? []).map((id) => name(id)),
       };
-      out.wildcard = r.wildcards[pid] ?? null;
-      out.tasks = this.myMatches(pid).map((m) => ({ mid: m.mid, prompt: m.prompt, target: name(m.targetId), answer: m.answers[pid] ?? null }));
+      out.wildcard = pid ? r.wildcards[pid] ?? null : null;
+      out.tasks = !pid ? [] : this.myMatches(pid).map((m) => ({ mid: m.mid, prompt: m.prompt, target: name(m.targetId), answer: m.answers[pid] ?? null }));
       if (cur) {
-        const amAuthor = cur.authors.includes(pid);
+        const amAuthor = !!pid && cur.authors.includes(pid);
         out.match = {
           number: r.current + 1,
           total: r.order.length,
           prompt: cur.prompt,
           target: name(cur.targetId),
           amAuthor,
-          myVote: cur.votes[pid] ?? null,
+          myVote: pid ? cur.votes[pid] ?? null : null,
         };
         if (s.phase === "voting") {
           out.match.entries = cur.entries.map((e) => ({ eid: e.eid, text: e.text, wildcard: e.wildcard, mine: e.authorId === pid }));
