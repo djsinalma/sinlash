@@ -446,3 +446,6 @@ body.is-present:hover { cursor: default; }
   .pres__qr { width: 30vmin; }
   .pres__duel { grid-auto-flow: row; }
 }
+.pres--final .pres__title { font-size: calc(var(--u) * 9) !important; }
+.pres--final .podium__avatars .pres__hero img, .pres--buddy .pres__hero img, .pres--results .pres__hero img { width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
+.pres--final .podium, .pres--buddy .pres__center { gap: calc(var(--u) * 1.6); }
