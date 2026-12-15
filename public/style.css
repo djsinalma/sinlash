@@ -449,3 +449,19 @@ body.is-present:hover { cursor: default; }
 .pres--final .pres__title { font-size: calc(var(--u) * 9) !important; }
 .pres--final .podium__avatars .pres__hero img, .pres--buddy .pres__hero img, .pres--results .pres__hero img { width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
 .pres--final .podium, .pres--buddy .pres__center { gap: calc(var(--u) * 1.6); }
+
+/* ---- Photo backgrounds (Canva AI, originals in project files sin-alma-store/photo-backgrounds/) ----
+   open-air yard rave at sunset = home + lobby, red hazy concrete club bar = all game screens.
+   Portrait screens get portrait crops (see <picture> in index.html). */
+.bg__scene, .bg__grid, .bg__glow, .bg::after { display: none !important; }
+.bg__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.8s ease; }
+.bg__home { object-position: 50% 55%; }
+.bg__game { object-position: 50% 50%; }
+body:not([data-bg]) .bg__home, body[data-bg="home"] .bg__home, body[data-bg="game"] .bg__game { opacity: 1; }
+.bg__shade { position: absolute; inset: 0; background: linear-gradient(rgba(12, 8, 10, 0.55), rgba(12, 8, 10, 0.15) 40%, rgba(12, 8, 10, 0.25) 70%, rgba(12, 8, 10, 0.7)); transition: background 0.8s ease; }
+body[data-bg="game"] .bg__shade { background: linear-gradient(rgba(10, 4, 6, 0.7), rgba(10, 4, 6, 0.45) 45%, rgba(10, 4, 6, 0.75)); }
+body:not(.is-home) { --card: rgba(20, 12, 14, 0.86); --card-2: rgba(36, 22, 26, 0.9); }
+body:not(.is-home) .card, body:not(.is-home) .result, body:not(.is-home) .answer { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+body:not(.is-home) .hud { background: linear-gradient(rgba(12, 6, 8, 0.85) 70%, transparent); }
+body:not(.is-home) .screen > p { color: #e6e6e6; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, 0.9); }
+.is-home .logo__mark { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 14px rgba(252, 4, 140, 0.35)); }
