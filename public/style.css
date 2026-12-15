@@ -465,3 +465,22 @@ body:not(.is-home) .card, body:not(.is-home) .result, body:not(.is-home) .answer
 body:not(.is-home) .hud { background: linear-gradient(rgba(12, 6, 8, 0.85) 70%, transparent); }
 body:not(.is-home) .screen > p { color: #e6e6e6; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, 0.9); }
 .is-home .logo__mark { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 14px rgba(252, 4, 140, 0.35)); }
+
+/* ---- Animated home photo: stage smoke keeps rising ----
+   .stage is sized like object-fit: cover (16:9, or 9:16 on portrait screens), so the smoke stays on the smoke cannons.
+   Each .smoke is one plume: 5 noisy puffs (smoke-puff.webp) that rise, grow, turn and fade, staggered. */
+.bg__home { overflow: hidden; }
+.stage { --sw: max(100vw, 177.78vh); --sh: max(100vh, 56.25vw); position: absolute; width: var(--sw); height: var(--sh); left: calc((100vw - var(--sw)) * 0.5); top: calc((100vh - var(--sh)) * 0.55); }
+@media (orientation: portrait) { .stage { --sw: max(100vw, 56.25vh); --sh: max(100vh, 177.78vw); } }
+.stage__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.smoke { position: absolute; left: var(--lx); top: var(--ly); width: 0; height: 0; }
+@media (orientation: portrait) { .smoke { left: var(--px); top: var(--py); } }
+.smoke i { position: absolute; left: 0; top: 0; width: calc(var(--sw) * var(--sz) / 100); aspect-ratio: 1; background: url("/img/smoke-puff.webp?v=2026-12-15.2") center / contain no-repeat; opacity: 0; animation: puff 8.5s linear var(--d) infinite; will-change: transform, opacity; }
+@keyframes puff {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.45) rotate(0deg); }
+  14% { opacity: 0.42; }
+  60% { opacity: 0.24; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sw) * var(--dx) / 100), calc(-40% - var(--sh) * var(--rise) / 100)) scale(2.3) rotate(50deg); }
+}
+/* Pause the home animations while the game photo is showing. */
+body[data-bg="game"] .bg__home * { animation-play-state: paused; }
