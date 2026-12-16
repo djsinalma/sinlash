@@ -8,8 +8,20 @@ export const AVATARS = [
   },
   {
     "id": "fur-fifi",
-    "name": "Fur Fifi",
+    "name": "SixSeven",
     "tag": "Arrived Friday, leaves Tuesday",
+    "crown": "queen"
+  },
+  {
+    "id": "tracksuit-tobi",
+    "name": "Parasexx",
+    "tag": "Whistle at every drop",
+    "crown": "king"
+  },
+  {
+    "id": "kinky-karo",
+    "name": "Kinky K",
+    "tag": "Knows every darkroom by name, position and taste.",
     "crown": "queen"
   },
   {
@@ -19,14 +31,8 @@ export const AVATARS = [
     "crown": "queen"
   },
   {
-    "id": "tracksuit-tobi",
-    "name": "Tracksuit Tobi",
-    "tag": "Whistle at every drop",
-    "crown": "king"
-  },
-  {
     "id": "afterhours-andy",
-    "name": "Afterhours Andy",
+    "name": "Afterhours Arti",
     "tag": "Still going, somehow",
     "crown": "king"
   },
@@ -35,12 +41,6 @@ export const AVATARS = [
     "name": "Wodka Willy",
     "tag": "Just one more round",
     "crown": "king"
-  },
-  {
-    "id": "kinky-karo",
-    "name": "Kinky Karo",
-    "tag": "Knows every darkroom by name, position and taste.",
-    "crown": "queen"
   },
   {
     "id": "hinge-heidi",
@@ -68,7 +68,7 @@ export const AVATARS = [
   },
   {
     "id": "promiscuous-phil",
-    "name": "Promiscuous Phil",
+    "name": "Promiscuous P",
     "tag": "Shirt off by the second drop",
     "crown": "king"
   },
@@ -79,21 +79,21 @@ export const AVATARS = [
     "crown": "queen"
   },
   {
-    "id": "vesper",
-    "name": "Vesper",
-    "tag": "Only comes out after dark",
+    "id": "rambling-rosalie",
+    "name": "Rambling Rosalie",
+    "tag": "Long story short... it's not short",
     "crown": "queen"
   },
   {
     "id": "ursa",
-    "name": "Ursa",
+    "name": "Kuma",
     "tag": "Free hugs, all night long",
     "crown": "queen"
   },
   {
-    "id": "rambling-rosalie",
-    "name": "Rambling Rosalie",
-    "tag": "Long story short... it's not short",
+    "id": "vesper",
+    "name": "Vesper",
+    "tag": "Only comes out after dark",
     "crown": "queen"
   }
 ];

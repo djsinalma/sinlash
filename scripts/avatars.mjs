@@ -9,21 +9,21 @@ const O = Ow();
 
 export const AVATARS = [
   { id: "sin-alma", name: "Sin Alma", tag: "your idol's favorite dj. born to sin!", skin: "#f1c2a2", hair: "curly", hairColor: "#7a4a24", eyes: "smile", top: "#1f6b4a", acc: ["stubble", "mustache", "blush", "headphones-neck"], mouth: "bigsmile", bg: ["#fc048c", "#121212"] },
-  { id: "fur-fifi", name: "Fur Fifi", tag: "Arrived Friday, leaves Tuesday", skin: "#f6d3bb", hair: "bob", hairColor: "#ff6ec7", eyes: "cat", top: "#ffffff", acc: ["fur", "glitter"], mouth: "kiss", bg: ["#ff9a3c", "#fc048c"] },
+  { id: "fur-fifi", name: "SixSeven", tag: "Arrived Friday, leaves Tuesday", skin: "#f6d3bb", hair: "bob", hairColor: "#ff6ec7", eyes: "cat", top: "#ffffff", acc: ["fur", "glitter"], mouth: "kiss", bg: ["#ff9a3c", "#fc048c"] },
+  { id: "tracksuit-tobi", name: "Parasexx", tag: "Whistle at every drop", skin: "#e8b48f", hair: "mullet", hairColor: "#c98b3a", eyes: "round", top: "track", acc: ["whistle"], mouth: "open", bg: ["#3dffa2", "#00a6c8"] },
+  { id: "kinky-karo", name: "Kinky K", tag: "Knows every darkroom by name, position and taste.", skin: "#d9a07a", hair: "bob", hairColor: "#d7263d", eyes: "cat", top: "#141414", acc: ["harness", "ears", "spikes"], mouth: "smirk", bg: ["#d7263d", "#3b0a45"] },
   { id: "latex-lana", name: "Latex Lana", tag: "Dress code is a lifestyle", skin: "#8a5a3c", hair: "bun", hairColor: "#111111", eyes: "lashes", top: "latex", acc: ["choker"], mouth: "smirk", bg: ["#fc048c", "#121212"] },
-  { id: "tracksuit-tobi", name: "Tracksuit Tobi", tag: "Whistle at every drop", skin: "#e8b48f", hair: "mullet", hairColor: "#c98b3a", eyes: "round", top: "track", acc: ["whistle"], mouth: "open", bg: ["#3dffa2", "#00a6c8"] },
-  { id: "afterhours-andy", name: "Afterhours Andy", tag: "Still going, somehow", skin: "#c58c63", hair: "messy", hairColor: "#3a2618", eyes: "tired", top: "#3b3b3b", acc: ["bottle"], mouth: "wobble", bg: ["#00e0ff", "#6a1b9a"] },
+  { id: "afterhours-andy", name: "Afterhours Arti", tag: "Still going, somehow", skin: "#c58c63", hair: "messy", hairColor: "#3a2618", eyes: "tired", top: "#3b3b3b", acc: ["bottle"], mouth: "wobble", bg: ["#00e0ff", "#6a1b9a"] },
   { id: "wodka-willy", name: "Wodka Willy", tag: "Just one more round", skin: "#f2c09c", hair: "buzz", hairColor: "#a0522d", eyes: "dizzy", top: "#2a5bd7", acc: ["blush", "vodka"], mouth: "grin", bg: ["#00e0ff", "#2a5bd7"] },
-  { id: "kinky-karo", name: "Kinky Karo", tag: "Knows every darkroom by name, position and taste.", skin: "#d9a07a", hair: "bob", hairColor: "#d7263d", eyes: "cat", top: "#141414", acc: ["harness", "ears", "spikes"], mouth: "smirk", bg: ["#d7263d", "#3b0a45"] },
   { id: "hinge-heidi", name: "Hinge Heidi", tag: "Swiping between sets", skin: "#f6d3bb", hair: "braids", hairColor: "#f3d36b", eyes: "lashes", top: "#ff9ad5", acc: ["phone", "hearts"], mouth: "grin", bg: ["#ff9ad5", "#9b6bff"] },
   { id: "poly-pascal", name: "Poly Pascal", tag: "Brought his partner, her partner and their partner", skin: "#b07850", hair: "twists", hairColor: "#1e1410", eyes: "round", top: "poly", acc: ["infinity", "earrings"], mouth: "grin", bg: ["#2a5bd7", "#d7263d"] },
   { id: "horny-hannah", name: "Horny Hannah", tag: "Already flirting with the bouncer", skin: "#f3c7a8", hair: "big", hairColor: "#b5122e", eyes: "lashes", top: "#d7263d", acc: ["horns", "earrings"], mouth: "kiss", bg: ["#ff4d6d", "#6a0d2b"] },
   { id: "sidequest-simon", name: "Sidequest Simon", tag: "Went for a lighter, came back with a band", skin: "#e6b08a", hair: "mullet", hairColor: "#2b2b2b", hat: "cap", eyes: "round", top: "#ff9a3c", acc: ["straps", "quest"], mouth: "open", bg: ["#ffd84a", "#3dffa2"] },
-  { id: "promiscuous-phil", name: "Promiscuous Phil", tag: "Shirt off by the second drop", skin: "#e0a77f", hair: "slick", hairColor: "#2b1a12", eyes: "wink", top: "openshirt", acc: ["goldchain", "sweat"], mouth: "smirk", bg: ["#fc048c", "#ff9a3c"] },
+  { id: "promiscuous-phil", name: "Promiscuous P", tag: "Shirt off by the second drop", skin: "#e0a77f", hair: "slick", hairColor: "#2b1a12", eyes: "wink", top: "openshirt", acc: ["goldchain", "sweat"], mouth: "smirk", bg: ["#fc048c", "#ff9a3c"] },
   { id: "acrobatic-anna", name: "Acrobatic Anna", tag: "Best moves, right behind the decks", skin: "#c99272", hair: "ponytail", hairColor: "#1b1b1b", eyes: "round", top: "crop", acc: ["headband", "sparkles"], mouth: "grin", bg: ["#3dffa2", "#9b6bff"] },
-  { id: "vesper", name: "Vesper", tag: "Only comes out after dark", species: "bat", skin: "#7a5c9e", hair: "none", hairColor: "#7a5c9e", eyes: "shades", top: "wings", acc: ["fangs"], mouth: "none", bg: ["#00e0ff", "#3b0a45"] },
-  { id: "ursa", name: "Ursa", tag: "Free hugs, all night long", species: "bear", skin: "#a8703e", hair: "none", hairColor: "#a8703e", eyes: "round", top: "#ff9ad5", acc: ["bow", "patch"], mouth: "grin", bg: ["#ffd84a", "#ff9ad5"] },
   { id: "rambling-rosalie", name: "Rambling Rosalie", tag: "Long story short... it's not short", skin: "#e9b38f", hair: "bob", hairColor: "#9b6bff", eyes: "round", top: "sequins", acc: ["bubbles", "earrings"], mouth: "talk", bg: ["#9b6bff", "#00e0ff"] },
+  { id: "ursa", name: "Kuma", tag: "Free hugs, all night long", species: "bear", skin: "#a8703e", hair: "none", hairColor: "#a8703e", eyes: "round", top: "#ff9ad5", acc: ["bow", "patch"], mouth: "grin", bg: ["#ffd84a", "#ff9ad5"] },
+  { id: "vesper", name: "Vesper", tag: "Only comes out after dark", species: "bat", skin: "#7a5c9e", hair: "none", hairColor: "#7a5c9e", eyes: "shades", top: "wings", acc: ["fangs"], mouth: "none", bg: ["#00e0ff", "#3b0a45"] },
 ];
 
 // King or Queen title when this avatar leads the game.
