@@ -1,6 +1,21 @@
 {
-  "_help": "Sin Alma Radio: the playlist all three games shuffle through. Add a release: encode it to AAC 128k .m4a (ffmpeg -i in.wav -map 0:a -map_metadata -1 -c:a aac -b:a 128k -movflags +faststart radio/<id>-v1.m4a), add an entry here. gain levels tracks to about -8.3 LUFS. Hosted by sinlash; NHIES and SIN & TONIC load this file from the sinlash URL.",
-  "station": "Sin Alma Radio",
+  "_help": "Sin Radio: the playlist all Sin Alma games shuffle through. Add a release: encode it to AAC 128k .m4a (ffmpeg -i in.wav -map 0:a -map_metadata -1 -c:a aac -b:a 128k -movflags +faststart radio/<id>-v1.m4a), add an entry here. gain levels tracks to about -8.3 LUFS. Hosted by sinlash; the other games load this file from the sinlash URL. idents = station voice lines (Kokoro TTS voice af_nicole) played over the mix when the radio starts (the first one) and every identEvery automatic track changes.",
+  "station": "Sin Radio",
+  "identEvery": 3,
+  "idents": [
+    {
+      "id": "ident-full",
+      "text": "You are listening to Sin Radio. Live from Berlin. ¡Vamos a gozar!",
+      "src": "radio/ident-1-v1.m4a",
+      "gain": 1.0
+    },
+    {
+      "id": "ident-short",
+      "text": "Sin in paradise.",
+      "src": "radio/ident-2-v1.m4a",
+      "gain": 1.0
+    }
+  ],
   "tracks": [
     {
       "id": "rhythm-of-attraction",
