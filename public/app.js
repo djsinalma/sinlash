@@ -2,10 +2,10 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-16.1";
+const BUILD = "2026-12-18.1";
 
 import qrcode from "/vendor/qrcode.mjs";
-import * as Fx from "/fx.js?v=2026-12-16.1";
+import * as Fx from "/fx.js?v=2026-12-18.1";
 
 const $app = document.getElementById("app");
 const $toast = document.getElementById("toast");
@@ -1005,7 +1005,7 @@ function fxOnState(prev, s) {
   const roundKey = `${s.gameNo}:${s.round?.index ?? "-"}`;
   const newPhase = ph !== was || (prev && prev.gameNo !== s.gameNo);
   const newDuel = s.match?.number !== prev?.match?.number;
-  // Sin Alma Radio runs as long as we're in a room. The first reveal of a round gets the full drop
+  // Sin Radio runs as long as we're in a room. The first reveal of a round gets the full drop
   // (filter sweep on the radio + riser + impact), later reveals in the same round just the impact.
   Fx.radio(true);
   const dropped = fxMem.dropRound === roundKey;
