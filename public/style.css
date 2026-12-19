@@ -475,7 +475,7 @@ body:not(.is-home) .screen > p { color: #e6e6e6; text-shadow: 0 1px 2px #000, 0 
 .stage__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .smoke { position: absolute; left: var(--lx); top: var(--ly); width: 0; height: 0; }
 @media (orientation: portrait) { .smoke { left: var(--px); top: var(--py); } }
-.smoke i { position: absolute; left: 0; top: 0; width: calc(var(--sw) * var(--sz) / 100); aspect-ratio: 1; background: url("/img/smoke-puff.webp?v=2026-12-18.3") center / contain no-repeat; opacity: 0; animation: puff 8.5s linear var(--d) infinite; will-change: transform, opacity; }
+.smoke i { position: absolute; left: 0; top: 0; width: calc(var(--sw) * var(--sz) / 100); aspect-ratio: 1; background: url("/img/smoke-puff.webp?v=2026-12-19.1") center / contain no-repeat; opacity: 0; animation: puff 8.5s linear var(--d) infinite; will-change: transform, opacity; }
 @keyframes puff {
   0% { opacity: 0; transform: translate(-50%, -40%) scale(0.45) rotate(0deg); }
   14% { opacity: 0.42; }
