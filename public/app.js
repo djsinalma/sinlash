@@ -2,14 +2,13 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-19.1";
+const BUILD = "2026-12-19.3";
 
-import qrcode from "/vendor/qrcode.mjs";
-import * as Fx from "/fx.js?v=2026-12-19.1";
-import * as Stage from "/stage.js?v=2026-12-19.1";
+import * as Fx from "/kit/fx.js?v=2026-12-19.3";
+import { h, toast, confetti, qrSvg, keepAwake, toggleFullscreen } from "/kit/kit.js?v=2026-12-19.3";
+import * as Stage from "/kit/stage.js?v=2026-12-19.3";
 
 const $app = document.getElementById("app");
-const $toast = document.getElementById("toast");
 const params = new URLSearchParams(location.search);
 // When embedded in the shop, the theme passes the page URL so invite links point to the shop.
 const SHARE_BASE = params.get("share") || location.origin + location.pathname;
@@ -25,18 +24,6 @@ let wantSocket = false;
 let ui = { categories: null, infoDeck: null, vote: null, checks: new Set(), drafts: {}, sent: {} };
 
 // ---- helpers ------------------------------------------------------------------
-function h(tag, attrs = {}, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v == null || v === false) continue;
-    if (k === "class") el.className = v;
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "html") el.innerHTML = v; // only ever used with static strings
-    else el.setAttribute(k, v === true ? "" : v);
-  }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
-  return el;
-}
 const pad2 = (n) => String(n).padStart(2, "0");
 const me = () => state?.players.find((p) => p.id === state.me);
 const isHost = () => state && state.hostId === state.me;
@@ -180,12 +167,6 @@ function pack(c, { selected = false, onclick = null } = {}) {
   return el;
 }
 
-function toast(msg, ms = 2600) {
-  $toast.textContent = msg;
-  $toast.hidden = false;
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => ($toast.hidden = true), ms);
-}
 
 function saveSession() { if (session) localStorage.setItem("sinlash:" + session.code, JSON.stringify(session)); localStorage.setItem("sinlash:name", session?.name || ""); }
 function loadSession(code) { try { return JSON.parse(localStorage.getItem("sinlash:" + code) || "null"); } catch { return null; } }
@@ -304,7 +285,7 @@ function renderHome() {
       h("p", { class: "logo__tag" }, "Say it. ", h("b", {}, "Own it."), " Get roasted."),
       h("p", { class: "age" }, h("span", { class: "age__badge" }, "18+"), "Adult humour. Play nice, roast with love."),
     ),
-    h("div", { class: "card" },
+    h("div", { class: "card home-join" },
       h("label", { class: "label", for: "name" }, "Your name"),
       nameIn,
       presetCode
@@ -316,19 +297,7 @@ function renderHome() {
         h("button", { class: "btn btn--ghost", style: "width:auto;flex:none", onclick: () => { const n = getName(); if (n) joinRoom(codeIn.value, n); } }, "Join"),
       ),
     ),
-    h("details", { class: "card" },
-      h("summary", { class: "row", style: "justify-content:space-between" }, h("span", { class: "eyebrow" }, "How to play"), h("span", { class: "pixel muted" }, "+")),
-      h("ol", { class: "steps" },
-        h("li", {}, h("span", { class: "pixel" }, "01"), h("span", {}, "Grab 3 to 10 friends (18+). Everyone plays on their own phone.")),
-        h("li", {}, h("span", { class: "pixel" }, "02"), h("span", {}, "Each round you answer 3 prompts. Every prompt is a duel against another player.")),
-        h("li", {}, h("span", { class: "pixel" }, "03"), h("span", {}, "Everyone else votes duel by duel. Anonymous until the reveal, and you never vote on your own duel.")),
-        h("li", {}, h("span", { class: "pixel" }, "04"), h("span", {}, "Four rounds: Classic, Classic, Wildcard, Roast Battle. Most points wins.")),
-      ),
-    ),
-    h("button", { class: "card present-entry", onclick: () => renderPresentSetup() },
-      tvIcon("tv--lg"),
-      h("span", {}, h("span", { class: "eyebrow" }, "Presentation Mode"), h("span", { class: "present-entry__txt" }, "Cast the game to a TV or beamer. This screen watches, everyone plays on their phone.")),
-      h("span", { class: "pixel muted" }, ">")),
+    h("button", { class: "present-line", onclick: () => renderPresentSetup() }, tvIcon(), h("span", {}, "On a TV or beamer? ", h("b", {}, "Presentation Mode"))),
     h("p", { class: "foot" }, h("a", { href: "https://sinalma.berlin", target: "_blank", rel: "noopener" }, "a sin alma game · sin in paradise")),
   );
   $app.append(screen);
@@ -364,15 +333,6 @@ function waitingList(label) {
 }
 
 // QR code for the invite link: scan it and you land on the join screen with the code filled in.
-function qrSvg(text) {
-  const qr = qrcode(0, "M");
-  qr.addData(text);
-  qr.make();
-  const n = qr.getModuleCount(), q = 2;
-  let d = "";
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
-  return `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code to join"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#121212"/></svg>`;
-}
 
 function qrBlock(url) {
   const box = h("button", { class: "qr", "aria-label": "Show QR code bigger", title: "Tap to enlarge" });
@@ -447,7 +407,6 @@ function renderLobby() {
       h("span", { class: "label" }, "Room code"),
       h("span", { class: "code-box__code" }, state.code),
       qrBlock(shareUrl),
-      h("span", { class: "pixel muted", style: "font-size:8px" }, "scan to join · no typing"),
       h("button", { class: "btn btn--ghost btn--small", onclick: share }, "Invite friends"),
     ),
     presentChip(),
@@ -692,20 +651,6 @@ function renderDecree() {
   );
 }
 
-function confetti() {
-  const box = h("div", { class: "confetti", "aria-hidden": "true" });
-  const colors = ["#fc048c", "#00e0ff", "#ffffff", "#fc048c"];
-  for (let i = 0; i < 70; i++) {
-    const s = h("i");
-    s.style.left = Math.random() * 100 + "vw";
-    s.style.background = colors[i % colors.length];
-    s.style.animationDuration = 2.2 + Math.random() * 2.5 + "s";
-    s.style.animationDelay = Math.random() * 0.8 + "s";
-    box.append(s);
-  }
-  document.body.append(box);
-  setTimeout(() => box.remove(), 6000);
-}
 
 function renderFinal() {
   const sorted = [...state.players].sort((a, b) => b.score - a.score);
@@ -786,14 +731,7 @@ function startPresent(code) {
 }
 
 // Keep the TV from going to sleep while the game runs.
-async function keepAwake() {
-  try { keepAwake.lock = await navigator.wakeLock?.request("screen"); } catch { /* not supported */ }
-}
 document.addEventListener("visibilitychange", () => { if (session?.present && document.visibilityState === "visible") keepAwake(); });
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else document.documentElement.requestFullscreen?.().catch(() => {});
-}
 document.addEventListener("keydown", (e) => { if (session?.present && (e.key === "f" || e.key === "F") && !e.target.closest?.("input,textarea")) toggleFullscreen(); });
 
 function pBar() {
