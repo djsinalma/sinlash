@@ -2,7 +2,7 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-19.3";
+const BUILD = "2026-12-20.1";
 
 import * as Fx from "/kit/fx.js?v=2026-12-19.3";
 import { h, toast, confetti, qrSvg, keepAwake, toggleFullscreen } from "/kit/kit.js?v=2026-12-19.3";
@@ -168,8 +168,24 @@ function pack(c, { selected = false, onclick = null } = {}) {
 }
 
 
-function saveSession() { if (session) localStorage.setItem("sinlash:" + session.code, JSON.stringify(session)); localStorage.setItem("sinlash:name", session?.name || ""); }
+function saveSession() { if (session?.pid && !session.present) localStorage.setItem(LAST_KEY, session.code); if (session) localStorage.setItem("sinlash:" + session.code, JSON.stringify(session)); localStorage.setItem("sinlash:name", session?.name || ""); }
 function loadSession(code) { try { return JSON.parse(localStorage.getItem("sinlash:" + code) || "null"); } catch { return null; } }
+// The room this browser plays in: a reload, a wrong tap or an app switch lands back in the same round and seat.
+const LAST_KEY = "sinlash:" + "last";
+async function resumeLast() {
+  renderHome();
+  const code = localStorage.getItem(LAST_KEY);
+  const prev = code && loadSession(code);
+  if (!prev?.pid) return;
+  const res = await fetch(`/api/rooms/${code}`).then((r) => r.json()).catch(() => null);
+  if (!res) return; // offline: try again next time
+  if (!res.exists) { localStorage.removeItem(LAST_KEY); localStorage.removeItem("sinlash:" + code); return; }
+  if (session) return; // started something else in the meantime
+  session = prev;
+  const u = new URL(location.href); u.searchParams.set("room", code); history.replaceState(null, "", u);
+  connect();
+  toast(`Welcome back! You're still in room ${code}.`);
+}
 
 function send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); else toast("Reconnecting…"); }
 
@@ -220,6 +236,7 @@ function leave() {
   wantSocket = false;
   ws?.close();
   if (session && !session.present) localStorage.removeItem("sinlash:" + session.code);
+  if (session && !session.present && localStorage.getItem(LAST_KEY) === session.code) localStorage.removeItem(LAST_KEY);
   session = null; state = null; screenKey = "";
   Fx.radio(false); Fx.duck(false); Fx.setRole("phone");
   document.body.classList.remove("is-present", "is-present-lobby");
@@ -297,7 +314,7 @@ function renderHome() {
         h("button", { class: "btn btn--ghost", style: "width:auto;flex:none", onclick: () => { const n = getName(); if (n) joinRoom(codeIn.value, n); } }, "Join"),
       ),
     ),
-    h("button", { class: "present-line", onclick: () => renderPresentSetup() }, tvIcon(), h("span", {}, "On a TV or beamer? ", h("b", {}, "Presentation Mode"))),
+    h("button", { class: "present-line", onclick: openPresent }, tvIcon(), h("span", {}, "On a TV or beamer? ", h("b", {}, "Presentation Mode"))),
     h("p", { class: "foot" }, h("a", { href: "https://sinalma.berlin", target: "_blank", rel: "noopener" }, "a sin alma game · sin in paradise")),
   );
   $app.append(screen);
@@ -691,6 +708,13 @@ function presentChip() {
     h("a", { class: "btn btn--ghost btn--small", href: presentUrl(state.code), target: "_blank", rel: "noopener" }, on ? "Open again" : "Open"));
 }
 
+// Presentation Mode always gets its own tab or window, so this one stays a player.
+function openPresent() {
+  const share = params.get("share") ? "&share=" + encodeURIComponent(params.get("share")) : "";
+  const w = window.open(`${location.origin}/?present${share}`, "_blank");
+  if (w) { try { w.opener = null; } catch {} } else toast("Pop-up blocked. Open " + location.host + "/?present in a new tab.", 5000);
+}
+
 function renderPresentSetup() {
   $app.replaceChildren();
   document.body.classList.add("is-home");
@@ -1059,12 +1083,15 @@ Stage.mount({ level: Fx.level });
 Fx.autoTap();
 if (presentCode.length === 4) startPresent(presentCode);
 else if (params.has("present")) renderPresentSetup();
-else if (saved?.pid) { session = saved; connect(); } else renderHome();
+else if (saved?.pid) { session = saved; connect(); }
+else if (!bootCode) resumeLast();
+else renderHome();
 setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: "ping" })); }, 25000);
 // Back on the tab: reconnect only if the socket is really gone (not while it is still connecting).
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && session && wantSocket && (!ws || ws.readyState >= 2)) { retry = 0; connect(); }
 });
+window.addEventListener("pageshow", (e) => { if (e.persisted && session && wantSocket && (!ws || ws.readyState >= 2)) { retry = 0; connect(); } });
 
 // ---- TV stage (camera, lights, live reactions, moments of the night; see stage.js) ------
 // stageMove(), stageOnState() and STAGE_GAME are this game's part; the rest is the same in every game.
