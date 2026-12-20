@@ -19,7 +19,7 @@ export const AVATARS = [
   { id: "poly-pascal", name: "Poly Pascal", tag: "Brought his partner, her partner and their partner", skin: "#b07850", hair: "twists", hairColor: "#1e1410", eyes: "round", top: "poly", acc: ["infinity", "earrings"], mouth: "grin", bg: ["#2a5bd7", "#d7263d"] },
   { id: "horny-hannah", name: "Horny Hannah", tag: "Already flirting with the bouncer", skin: "#f3c7a8", hair: "big", hairColor: "#b5122e", eyes: "lashes", top: "#d7263d", acc: ["horns", "earrings"], mouth: "kiss", bg: ["#ff4d6d", "#6a0d2b"] },
   { id: "sidequest-simon", name: "Sidequest Simon", tag: "Went for a lighter, came back with a band", skin: "#e6b08a", hair: "mullet", hairColor: "#2b2b2b", hat: "cap", eyes: "round", top: "#ff9a3c", acc: ["straps", "quest"], mouth: "open", bg: ["#ffd84a", "#3dffa2"] },
-  { id: "promiscuous-phil", name: "Promiscuous P", tag: "Shirt off by the second drop", skin: "#e0a77f", hair: "slick", hairColor: "#2b1a12", eyes: "wink", top: "openshirt", acc: ["goldchain", "sweat"], mouth: "smirk", bg: ["#fc048c", "#ff9a3c"] },
+  { id: "bonekick", name: "Bonekick", tag: "Listed in Berlin's Top 10 DJs. By himself, and only himself", skin: "#e0a77f", hair: "slick", hairColor: "#2b1a12", eyes: "wink", top: "openshirt", acc: ["goldchain", "sweat"], mouth: "smirk", bg: ["#fc048c", "#ff9a3c"] },
   { id: "acrobatic-anna", name: "Acrobatic Anna", tag: "Best moves, right behind the decks", skin: "#c99272", hair: "ponytail", hairColor: "#1b1b1b", eyes: "round", top: "crop", acc: ["headband", "sparkles"], mouth: "grin", bg: ["#3dffa2", "#9b6bff"] },
   { id: "rambling-rosalie", name: "Rambling Rosalie", tag: "Long story short... it's not short", skin: "#e9b38f", hair: "bob", hairColor: "#9b6bff", eyes: "round", top: "sequins", acc: ["bubbles", "earrings"], mouth: "talk", bg: ["#9b6bff", "#00e0ff"] },
   { id: "ursa", name: "Kuma", tag: "Free hugs, all night long", species: "bear", skin: "#a8703e", hair: "none", hairColor: "#a8703e", eyes: "round", top: "#ff9ad5", acc: ["bow", "patch"], mouth: "grin", bg: ["#ffd84a", "#ff9ad5"] },
@@ -27,7 +27,7 @@ export const AVATARS = [
 ];
 
 // King or Queen title when this avatar leads the game.
-const KINGS = new Set(["sin-alma", "tracksuit-tobi", "afterhours-andy", "wodka-willy", "poly-pascal", "sidequest-simon", "promiscuous-phil"]);
+const KINGS = new Set(["sin-alma", "tracksuit-tobi", "afterhours-andy", "wodka-willy", "poly-pascal", "sidequest-simon", "bonekick"]);
 
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
