@@ -1,5 +1,5 @@
 {
-  "_help": "Sin Radio: the playlist all Sin Alma games shuffle through. Add a release: encode it to AAC 128k .m4a (ffmpeg -i in.wav -map 0:a -map_metadata -1 -c:a aac -b:a 128k -movflags +faststart radio/<id>-v1.m4a), add an entry here. gain levels tracks to about -8.3 LUFS. Hosted by sinlash; the other games load this file from the sinlash URL. idents = station voice lines (Kokoro TTS voice af_nicole) played over the mix when the radio starts (the first one) and every identEvery automatic track changes.",
+  "_help": "Sin Radio: the playlist all Sin Alma games shuffle through. Add a release: encode it to AAC 128k .m4a (ffmpeg -i in.wav -map 0:a -map_metadata -1 -c:a aac -b:a 128k -movflags +faststart radio/<id>-v1.m4a), add an entry here. gain levels tracks to about -8.3 LUFS. Hosted by sinlash; the other games load this file from the sinlash URL. idents = station voice lines (Kokoro TTS voice af_nicole) played over the mix when the radio starts (the first one) and every identEvery automatic track changes. Tracks with album \"ultrapink\" are pre-master versions of the upcoming album: to swap in the final master, encode it to radio/<id>-v2.m4a, point src at it, re-measure gain and update duration (bump -vN so browsers do not play the cached file).",
   "station": "Sin Radio",
   "identEvery": 3,
   "idents": [
@@ -136,6 +136,105 @@
       "src": "radio/torn-apart-v1.m4a",
       "duration": 220,
       "gain": 0.97
+    },
+    {
+      "id": "pleasure-prophet",
+      "title": "pleasure prophet",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/pleasure-prophet-v1.m4a",
+      "duration": 395,
+      "gain": 0.89
+    },
+    {
+      "id": "hungover-in-hongdae",
+      "title": "hungover in hongdae",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/hungover-in-hongdae-v1.m4a",
+      "duration": 294,
+      "gain": 0.85
+    },
+    {
+      "id": "worship-protocol",
+      "title": "worship protocol",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/worship-protocol-v1.m4a",
+      "duration": 399,
+      "gain": 0.91
+    },
+    {
+      "id": "sensitive-sensei",
+      "title": "sensitive sensei",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/sensitive-sensei-v1.m4a",
+      "duration": 270,
+      "gain": 0.85
+    },
+    {
+      "id": "neon-lovers",
+      "title": "neon lovers",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/neon-lovers-v1.m4a",
+      "duration": 318,
+      "gain": 0.94
+    },
+    {
+      "id": "booty-therapy",
+      "title": "booty therapy",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/booty-therapy-v1.m4a",
+      "duration": 302,
+      "gain": 0.79
+    },
+    {
+      "id": "dildo-of-consequences",
+      "title": "dildo of consequences",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/dildo-of-consequences-v1.m4a",
+      "duration": 227,
+      "gain": 0.77
+    },
+    {
+      "id": "drifting-away",
+      "title": "drifting away",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/drifting-away-v1.m4a",
+      "duration": 320,
+      "gain": 0.91
+    },
+    {
+      "id": "dune-drifter",
+      "title": "dune drifter",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/dune-drifter-v1.m4a",
+      "duration": 397,
+      "gain": 0.93
+    },
+    {
+      "id": "glitter-gladiator",
+      "title": "glitter gladiator",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/glitter-gladiator-v1.m4a",
+      "duration": 237,
+      "gain": 0.84
+    },
+    {
+      "id": "want-u-so-badly",
+      "title": "want u so badly",
+      "artist": "Sin Alma",
+      "album": "ultrapink",
+      "src": "radio/want-u-so-badly-v1.m4a",
+      "duration": 170,
+      "gain": 0.88
     }
   ]
 }
