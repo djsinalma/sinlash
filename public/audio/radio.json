@@ -205,18 +205,18 @@
       "title": "drifting away",
       "artist": "Sin Alma",
       "album": "ultrapink",
-      "src": "radio/drifting-away-v1.m4a",
+      "src": "radio/drifting-away-v2.m4a",
       "duration": 320,
-      "gain": 0.91
+      "gain": 0.9
     },
     {
       "id": "dune-drifter",
       "title": "dune drifter",
       "artist": "Sin Alma",
       "album": "ultrapink",
-      "src": "radio/dune-drifter-v1.m4a",
+      "src": "radio/dune-drifter-v2.m4a",
       "duration": 397,
-      "gain": 0.93
+      "gain": 0.92
     },
     {
       "id": "glitter-gladiator",
