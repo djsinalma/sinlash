@@ -2,11 +2,13 @@
 // this file only renders state and sends player actions.
 
 // Must match src/build.ts. A different server build makes the page reload itself.
-const BUILD = "2026-12-27.1";
+const BUILD = "2026-12-27.2";
 
-import * as Fx from "/kit/fx.js?v=2026-12-19.3";
-import { h, toast, confetti, qrSvg, keepAwake, toggleFullscreen } from "/kit/kit.js?v=2026-12-19.3";
-import * as Stage from "/kit/stage.js?v=2026-12-19.3";
+import * as Fx from "/kit/fx.js?v=2026-12-27.2";
+import { h, toast, confetti, qrSvg, keepAwake, toggleFullscreen } from "/kit/kit.js?v=2026-12-27.2";
+import * as Stage from "/kit/stage.js?v=2026-12-27.2";
+import * as Backdrop from "/kit/backdrop.js?v=2026-12-27.2";
+import scene from "/scene.js?v=2026-12-27.2";
 
 const $app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -1078,6 +1080,8 @@ function render() {
 const bootCode = (params.get("room") || "").toUpperCase();
 const presentCode = (params.get("present") || "").toUpperCase().replace(/[^A-Z]/g, "");
 const saved = bootCode && loadSession(bootCode);
+Fx.register({ sounds: scene.sounds });
+Backdrop.mount({ img: ".bg__home .stage__img", scene, sfx: Fx.sfx, level: Fx.level }); // the start photo answers pointer and taps
 Fx.mount();
 Stage.mount({ level: Fx.level });
 Fx.autoTap();

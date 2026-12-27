@@ -262,3 +262,6 @@ body[data-bg="game"] .bg__home * { animation-play-state: paused; }
 
 /* Film-style avatar photos (2026-12-16): square renders shown as circles everywhere. */
 
+
+/* Living start photo (kit/backdrop.js + scene.js): the smoke shifts with the stage behind it. */
+.smoke { translate: calc(var(--bd-x, 0) * var(--sw) * 0.003) calc(var(--bd-y, 0) * var(--sw) * 0.003); }
